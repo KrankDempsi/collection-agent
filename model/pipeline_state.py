@@ -31,4 +31,4 @@ class PipelineState:
 
     def log(self, stage: str, agent: str, result: str) -> None:
         """Append a timestamped entry to step_log. FR-53"""
-        pass
+        self.step_log.append(StepLogEntry(datetime.now(), stage, agent, result))
