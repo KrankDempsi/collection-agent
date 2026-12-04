@@ -7,3 +7,4 @@ docs/api/
 data/inventory.json
 data/settings.json
 data/photos/
+.vscode/
