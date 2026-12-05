@@ -1,0 +1,8 @@
+[
+  {"case": "missing title", "record": {"price": 50.0, "date": "2026-11-01", "source": "mock"}},
+  {"case": "missing source", "record": {"title": "Jacket", "price": 50.0, "date": "2026-11-01"}},
+  {"case": "zero price", "record": {"title": "Jacket", "price": 0, "date": "2026-11-01", "source": "mock"}},
+  {"case": "negative price", "record": {"title": "Jacket", "price": -5.0, "date": "2026-11-01", "source": "mock"}},
+  {"case": "price not a number", "record": {"title": "Jacket", "price": "cheap", "date": "2026-11-01", "source": "mock"}},
+  {"case": "bad date", "record": {"title": "Jacket", "price": 50.0, "date": "last tuesday", "source": "mock"}}
+]
