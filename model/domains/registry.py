@@ -19,11 +19,16 @@ class DomainRegistry:
 
     def __init__(self, classes: list[type[DomainAdapter]] = ADAPTER_CLASSES):
         self._adapters: dict[str, DomainAdapter] = {}
+        for cls in classes:
+            adapter = cls()
+            if adapter.name in self._adapters:
+                raise ValueError(f"Two adapters named {adapter.name}")
+            self._adapters[adapter.name] = adapter
 
     def get(self, name: str) -> DomainAdapter:
         """Adapter for a domain; KeyError if unknown."""
-        pass
+        return self._adapters[name]
 
     def all(self) -> list[DomainAdapter]:
         """Every registered adapter, in registry order. FR-45, FR-46"""
-        pass
+        return list(self._adapters.values())

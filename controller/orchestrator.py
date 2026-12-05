@@ -3,6 +3,7 @@ from enum import Enum
 from typing import Callable
 
 from model.agents.decision import DecisionAgent
+from model.agents.llm_client import LLMError
 from model.agents.perception import PerceptionAgent
 from model.agents.portfolio_tracker import PortfolioTrackerAgent
 from model.agents.research import ResearchAgent
@@ -76,7 +77,15 @@ class Orchestrator:
 
     def confirm_identification(self, corrections: dict | None = None) -> None:
         """Apply corrections (marked user-provided), CONFIRMING -> RESEARCHING. FR-10, FR-11"""
-        pass
+        item = self.state.item
+        for field, value in (corrections or {}).items():
+            if field == "name":
+                item.name = value
+            else:
+                item.attributes[field] = value
+            item.user_provided_fields.add(field)
+        self._transition(Stage.RESEARCHING)
+        self._run_until_pause()
 
     def submit_manual_value(self, value: float) -> None:
         """Record a user-provided value, NO_DATA -> DECIDING. FR-20"""
@@ -118,4 +127,37 @@ class Orchestrator:
     def _run_until_pause(self) -> None:
         """Advance through agents until a waiting stage, DONE or ERROR.
         Catches LLMError -> ERROR so the app never crashes. FR-32, FR-33"""
-        pass
+        try:
+            while True:
+                if self.stage == Stage.PERCEIVING:
+                    self.perception.run(self.state)
+                    if self.perception.needs_clarification(self.state):
+                        self.state.clarification_question = self.perception.build_question(self.state)
+                        self._transition(Stage.CLARIFYING)
+                    else:
+                        self._transition(Stage.CONFIRMING)
+                    return                                   # wait for the user
+                elif self.stage == Stage.RESEARCHING:
+                    self.research.run(self.state)
+                    if self.state.no_data_reason:
+                        self._transition(Stage.NO_DATA)
+                        return                               # wait for the user
+                    self._transition(Stage.DECIDING)
+                elif self.stage == Stage.DECIDING:
+                    self.decision.run(self.state)            # BUY/PASS rules arrive in step 5
+                    self._transition(Stage.DONE)
+                    return
+                else:
+                    return
+        except LLMError as e:
+            self._fail("Couldn't reach the AI service. Please try again in a moment.", e)
+        except ValueError as e:
+            self._fail("The AI's answer couldn't be read. Please try the scan again.", e)
+        except Exception as e:                               # FR-33: never crash the app
+            self._fail("Something went wrong during the scan. Please try again.", e)
+
+    def _fail(self, message: str, cause: Exception) -> None:
+        """Record a plain-language error (NFR-12), log the real cause, go to ERROR."""
+        self.state.error = message
+        self.state.log(self.stage.value, "orchestrator", f"error: {type(cause).__name__}: {cause}")
+        self._transition(Stage.ERROR)
