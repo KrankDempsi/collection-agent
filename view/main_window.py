@@ -1,6 +1,6 @@
 """MainWindow: the portfolio table, toolbar and status bar."""
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
 from controller.orchestrator import Orchestrator, Stage
 from controller.scheduler import RevaluationScheduler
@@ -9,6 +9,9 @@ from model.domains.registry import DomainRegistry
 from model.inventory import Inventory
 from model.pipeline_state import PipelineState
 from model.settings import Settings
+from view.confirm_dialog import ConfirmDialog
+from view.result_dialog import ResultDialog
+from view.scan_dialog import ScanDialog
 
 
 class MainWindow(tk.Tk):
@@ -86,7 +89,7 @@ class MainWindow(tk.Tk):
 
     def on_scan(self) -> None:
         """Open ScanDialog. UC-1"""
-        self._not_built("Scan")
+        ScanDialog(self, self.controller, self.registry, self.settings)
 
     def on_edit(self) -> None:
         """Open EditItemDialog for the selected item. FR-24"""
@@ -112,10 +115,44 @@ class MainWindow(tk.Tk):
         """Open ItemDetailsWindow. UC-11"""
         self._not_built("Item details")
 
+    STATUS_TEXT = {
+        Stage.IDLE: "Ready",
+        Stage.PERCEIVING: "Identifying the item…",
+        Stage.CLARIFYING: "Waiting for your answer",
+        Stage.CONFIRMING: "Waiting for you to confirm",
+        Stage.RESEARCHING: "Looking up recent sales…",
+        Stage.NO_DATA: "No price data found",
+        Stage.DECIDING: "Deciding…",
+        Stage.DONE: "Scan finished",
+        Stage.ERROR: "Scan stopped",
+    }
+
     def on_stage_changed(self, stage: Stage, state: PipelineState | None) -> None:
         """Listener: open ClarifyDialog, ConfirmDialog, NoDataDialog, ResultDialog,
         or an error box, depending on the stage. Update the status bar."""
-        pass
+        self.status_var.set(self.STATUS_TEXT[stage])
+        # Open windows after the controller call finishes, never in the middle of it.
+        self.after(0, lambda: self._show_stage(stage, state))
+
+    def _show_stage(self, stage: Stage, state: PipelineState | None) -> None:
+        if stage == Stage.CONFIRMING:
+            ConfirmDialog(self, self.controller, state.item)
+        elif stage == Stage.DONE:
+            ResultDialog(self, self.controller, state)
+        elif stage == Stage.ERROR:
+            messagebox.showerror("Scan stopped", state.error, parent=self)       # NFR-12: plain language
+            self.controller.reset()
+        elif stage == Stage.CLARIFYING:
+            # Answering the agent's question arrives in step 7.
+            messagebox.showinfo("Not sure yet", f"{state.clarification_question}\n\n"
+                                "Answering questions isn't built yet, so this scan will stop.", parent=self)
+            self.controller.cancel()
+        elif stage == Stage.NO_DATA:
+            # Entering a value by hand arrives in step 8.
+            messagebox.showinfo("No price data", state.no_data_reason, parent=self)
+            self.controller.cancel()
+        elif stage == Stage.IDLE:
+            self.refresh_inventory()
 
     def on_alerts(self, alerts: list[ValueAlert]) -> None:
         """Called from the scheduler thread: hop to the GUI thread with after(), open AlertDialog. FR-28"""
