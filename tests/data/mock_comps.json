@@ -1,0 +1,18 @@
+{
+  "vintage_clothing": [
+    {"title": "Levi's Type III trucker jacket 1980s", "price": 95.0, "date": "2026-11-20", "source": "mock"},
+    {"title": "Levi's denim trucker jacket 80s made in USA", "price": 110.0, "date": "2026-11-02", "source": "mock"},
+    {"title": "Vintage Levi's jean jacket 1980s", "price": 80.0, "date": "2026-10-15", "source": "mock"},
+    {"title": "Levi's trucker jacket 1980s (old sale)", "price": 40.0, "date": "2026-05-01", "source": "mock"}
+  ],
+  "sports_memorabilia": [
+    {"title": "1996 Kobe Bryant Topps rookie card", "price": 250.0, "date": "2026-11-18", "source": "mock"},
+    {"title": "Kobe Bryant 1996 Topps RC #138", "price": 230.0, "date": "2026-11-05", "source": "mock"}
+  ],
+  "plush": [
+    {"title": "Ty Beanie Baby Princess bear with tags", "price": 25.0, "date": "2026-11-10", "source": "mock"}
+  ],
+  "imported_collectibles": [
+    {"title": "Japanese Kokeshi doll vintage boxed", "price": 60.0, "date": "2026-11-12", "source": "mock"}
+  ]
+}

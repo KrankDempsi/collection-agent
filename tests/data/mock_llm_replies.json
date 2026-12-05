@@ -1,0 +1,4 @@
+[
+  "{\"name\": \"Levi's Type III trucker jacket\", \"confidence\": 0.85, \"attributes\": {\"brand\": \"Levi's\", \"era\": \"1980s\", \"item_type\": \"jacket\"}}",
+  "{\"name\": \"Denim jacket\", \"confidence\": 0.55, \"attributes\": {\"item_type\": \"jacket\"}}"
+]

@@ -42,4 +42,10 @@ class MockLLMClient(LLMClient):
 
     def complete(self, prompt: str, image_path: str | None = None) -> str:
         """Record the call; raise LLMError while fail_times > 0, else return the next reply."""
-        pass
+        self.calls.append((prompt, image_path))
+        if self.fail_times > 0:
+            self.fail_times -= 1
+            raise LLMError("mock LLM failure")
+        if not self.responses:
+            raise LLMError("mock LLM has no replies left")
+        return self.responses.pop(0)

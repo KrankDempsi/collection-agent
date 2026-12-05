@@ -4,6 +4,10 @@ from dataclasses import dataclass
 from datetime import date
 
 
+class CompValidationError(ValueError):
+    """A comps record is missing fields or has impossible values. NFR-16"""
+
+
 @dataclass
 class Comp:
     """One comparable sale or listing."""
@@ -12,6 +16,28 @@ class Comp:
     date: date
     source: str
     url: str = ""
+
+    def to_dict(self) -> dict:
+        return {"title": self.title, "price": self.price, "date": self.date.isoformat(),
+                "source": self.source, "url": self.url}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Comp":
+        """Build a Comp, rejecting bad records instead of silently using them. NFR-16"""
+        missing = [k for k in ("title", "price", "date", "source") if not data.get(k)]
+        if missing:
+            raise CompValidationError(f"missing {', '.join(missing)}")
+        try:
+            price = float(data["price"])
+        except (TypeError, ValueError):
+            raise CompValidationError(f"price is not a number: {data['price']!r}")
+        if price <= 0:
+            raise CompValidationError(f"price must be positive: {price}")
+        try:
+            sold = date.fromisoformat(str(data["date"]))
+        except ValueError:
+            raise CompValidationError(f"bad date: {data['date']!r}")
+        return cls(str(data["title"]), price, sold, str(data["source"]), str(data.get("url", "")))
 
 
 class MarketSourceError(Exception):
