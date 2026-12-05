@@ -1,0 +1,33 @@
+{
+  "_source": "SRS section 3.1, Pipeline stages",
+  "legal": [
+    ["idle", "perceiving"],
+    ["perceiving", "clarifying"],
+    ["perceiving", "confirming"],
+    ["perceiving", "error"],
+    ["clarifying", "perceiving"],
+    ["clarifying", "idle"],
+    ["clarifying", "error"],
+    ["confirming", "researching"],
+    ["confirming", "idle"],
+    ["researching", "deciding"],
+    ["researching", "no_data"],
+    ["researching", "error"],
+    ["no_data", "deciding"],
+    ["no_data", "idle"],
+    ["deciding", "done"],
+    ["deciding", "error"],
+    ["done", "idle"],
+    ["error", "idle"]
+  ],
+  "illegal": [
+    ["idle", "done"],
+    ["idle", "researching"],
+    ["perceiving", "done"],
+    ["confirming", "deciding"],
+    ["researching", "done"],
+    ["no_data", "researching"],
+    ["done", "perceiving"],
+    ["error", "deciding"]
+  ]
+}
