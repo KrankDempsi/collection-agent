@@ -1,5 +1,6 @@
 """MockMarketSource: fixed comps for tests and offline demos. NFR-5"""
 import json
+import re
 from datetime import date, timedelta
 
 from model.market.source import Comp, MarketSource, MarketSourceError
@@ -46,6 +47,7 @@ class MockMarketSource(MarketSource):
             raise MarketSourceError("mock source is down")
         found = [c for c in self.comps if c.date >= since]
         if self.match_query:
-            words = [str(v).lower() for v in query.values() if v]
-            found = [c for c in found if any(w in c.title.lower() for w in words)]
+            # Whole words only: "Ty" (the plush maker) must not match "Type III jacket".
+            patterns = [re.compile(rf"\b{re.escape(str(v).lower())}\b") for v in query.values() if v]
+            found = [c for c in found if any(p.search(c.title.lower()) for p in patterns)]
         return found
