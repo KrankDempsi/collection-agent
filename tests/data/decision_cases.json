@@ -1,0 +1,22 @@
+{
+  "_source": "SRS FR-14, FR-15, FR-19 (decide) and FR-29 (suggest_after_change)",
+  "decide": [
+    {"case": "flip, 30% margin",               "goal": "flip",    "value": 52.0, "price": 40.0, "expect": "buy"},
+    {"case": "flip, exactly 25% (boundary)",   "goal": "flip",    "value": 50.0, "price": 40.0, "expect": "buy"},
+    {"case": "flip, just under 25%",           "goal": "flip",    "value": 49.99, "price": 40.0, "expect": "pass"},
+    {"case": "flip, losing money",             "goal": "flip",    "value": 30.0, "price": 40.0, "expect": "pass"},
+    {"case": "flip, no asking price",          "goal": "flip",    "value": 95.0, "price": null, "expect": "insufficient_data"},
+    {"case": "collect, price under value",     "goal": "collect", "value": 95.0, "price": 40.0, "expect": "buy"},
+    {"case": "collect, price equals value",    "goal": "collect", "value": 40.0, "price": 40.0, "expect": "buy"},
+    {"case": "collect, price over value",      "goal": "collect", "value": 30.0, "price": 40.0, "expect": "pass"},
+    {"case": "collect, no asking price",       "goal": "collect", "value": 95.0, "price": null, "expect": "hold"},
+    {"case": "no value, flip",                 "goal": "flip",    "value": null, "price": 40.0, "expect": "insufficient_data"},
+    {"case": "no value, collect",              "goal": "collect", "value": null, "price": null, "expect": "insufficient_data"}
+  ],
+  "after_change": [
+    {"case": "flip, rose past threshold",      "goal": "flip",    "change": 30.0,  "threshold": 20.0, "expect": "sell"},
+    {"case": "flip, rose but under threshold", "goal": "flip",    "change": 10.0,  "threshold": 20.0, "expect": "hold"},
+    {"case": "flip, fell past threshold",      "goal": "flip",    "change": -30.0, "threshold": 20.0, "expect": "hold"},
+    {"case": "collect, rose past threshold",   "goal": "collect", "change": 50.0,  "threshold": 20.0, "expect": "hold"}
+  ]
+}

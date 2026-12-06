@@ -4,12 +4,13 @@ from datetime import date
 
 import pytest
 
+from model.agents.decision import DecisionAgent
 from model.agents.llm_client import MockLLMClient
 from model.agents.perception import PerceptionAgent
 from model.agents.research import ResearchAgent
 from model.domains.adapter import DomainAdapter
 from model.domains.registry import DomainRegistry
-from model.item import Goal, Item, ValueSource
+from model.item import Goal, Item, Recommendation, ValueSource
 from model.market.comps_cache import CompsCache
 from model.market.mock_source import MockMarketSource
 from model.market.source import Comp, MarketSource
@@ -220,22 +221,59 @@ def test_fresh_cache_reused_within_24h(tmp_path):  # NFR-11
     assert len(source.calls) == 1                                       # second lookup came from the cache
 
 
-# ---------- DecisionAgent (step 5) ----------
+# ---------- DecisionAgent ----------
 
-@todo
-def test_flip_buy_at_25_percent_margin(): ...                     # FR-14
-@todo
-def test_flip_pass_below_margin(): ...                            # FR-14
-@todo
-def test_collect_buy_pass_hold(): ...                             # FR-15
-@todo
-def test_no_value_gives_insufficient_data(): ...                  # FR-19
-@todo
-def test_reasons_include_all_factors(): ...                       # FR-16
-@todo
-def test_suggest_sell_after_rise_for_flip(): ...                  # FR-29
-@todo
-def test_suggest_hold_otherwise(): ...                            # FR-29
+DECISIONS = load_data("decision_cases.json")
+
+
+def priced_item(goal, value, price, flags=()):
+    item = Item(item_id="d1", domain="vintage_clothing", name="Levi's jacket", goal=Goal(goal),
+                asking_price=price, condition_score=0.9, authenticity_flags=list(flags))
+    if value is not None:
+        item.record_value(value, ValueSource.LIVE)
+    return item
+
+
+@pytest.mark.parametrize("c", DECISIONS["decide"], ids=lambda c: c["case"])
+def test_decision_rules(c):  # FR-14, FR-15, FR-19
+    item = priced_item(c["goal"], c["value"], c["price"])
+    rec, reasons = DecisionAgent().decide(item, item.goal)
+    assert rec == Recommendation(c["expect"])
+    assert reasons                                       # never an answer without a reason
+
+
+def test_reasons_include_all_factors():  # FR-16
+    item = priced_item("flip", 52.0, 40.0, flags=["tag looks newer than the era"])
+    _, reasons = DecisionAgent().decide(item, item.goal)
+    text = " | ".join(reasons)
+    for expected in ("30%", "$52.00", "$40.00", "Condition: 90%", "tag looks newer", "Goal: flip"):
+        assert expected in text
+
+
+def test_insufficient_data_names_whats_missing():  # FR-19
+    _, no_value = DecisionAgent().decide(priced_item("collect", None, None), Goal.COLLECT)
+    _, no_price = DecisionAgent().decide(priced_item("flip", 95.0, None), Goal.FLIP)
+    assert "market value" in no_value[0] and "asking price" in no_price[0]
+
+
+def test_same_input_same_answer():  # NFR-6
+    item = priced_item("flip", 52.0, 40.0)
+    assert DecisionAgent().decide(item, item.goal) == DecisionAgent().decide(item, item.goal)
+
+
+def test_run_sets_item_and_logs():
+    state = PipelineState(photo_path="x.jpg", domain="vintage_clothing", goal=Goal.FLIP)
+    state.item = priced_item("flip", 52.0, 40.0)
+    DecisionAgent().run(state)
+    assert state.item.recommendation == Recommendation.BUY and state.item.reasons
+    assert state.step_log[-1].agent == "decision"
+
+
+@pytest.mark.parametrize("c", DECISIONS["after_change"], ids=lambda c: c["case"])
+def test_suggest_after_change(c):  # FR-29
+    item = priced_item(c["goal"], 100.0, None)
+    rec, reason = DecisionAgent().suggest_after_change(item, c["change"], c["threshold"])
+    assert rec == Recommendation(c["expect"]) and reason
 
 
 # ---------- PortfolioTrackerAgent (steps 6 and 12) ----------
