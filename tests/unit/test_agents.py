@@ -7,14 +7,17 @@ import pytest
 from model.agents.decision import DecisionAgent
 from model.agents.llm_client import MockLLMClient
 from model.agents.perception import PerceptionAgent
+from model.agents.portfolio_tracker import PortfolioTrackerAgent
 from model.agents.research import ResearchAgent
 from model.domains.adapter import DomainAdapter
 from model.domains.registry import DomainRegistry
-from model.item import Goal, Item, Recommendation, ValueSource
+from model.inventory import Inventory
+from model.item import Goal, Item, ItemStatus, Recommendation, ValueSource
 from model.market.comps_cache import CompsCache
 from model.market.mock_source import MockMarketSource
 from model.market.source import Comp, MarketSource
 from model.pipeline_state import PipelineState
+from model.settings import Settings
 from tests.unit.conftest import DATA, TODAY, load_data
 
 todo = pytest.mark.skip(reason="stub: later step")
@@ -276,10 +279,33 @@ def test_suggest_after_change(c):  # FR-29
     assert rec == Recommendation(c["expect"]) and reason
 
 
-# ---------- PortfolioTrackerAgent (steps 6 and 12) ----------
+# ---------- PortfolioTrackerAgent ----------
 
-@todo
-def test_run_saves_item_as_owned(): ...                           # FR-21
+def test_run_saves_item_as_owned(photo, tmp_path):  # FR-21, FR-23, NFR-14
+    inventory = Inventory(path=str(tmp_path / "inv.json"), photo_dir=str(tmp_path / "photos"))
+    tracker = PortfolioTrackerAgent(inventory, None, None, Settings(path=str(tmp_path / "s.json")))
+    item = priced_item("collect", 95.0, 40.0)
+    item.photo_path = photo
+    state = scan_state(item)
+    tracker.run(state)
+    saved = inventory.get(item.item_id)
+    assert saved.status == ItemStatus.OWNED and saved.value_history[0].value == 95.0
+    assert saved.photo_path.startswith(inventory.photo_dir) and os.path.exists(saved.photo_path)
+    assert os.path.exists(photo)                                       # the user's original is untouched
+    assert os.path.exists(inventory.path)                              # written to disk
+    assert state.step_log[-1].agent == "portfolio_tracker"
+
+
+def test_run_keeps_path_when_photo_missing(tmp_path):
+    inventory = Inventory(path=str(tmp_path / "inv.json"), photo_dir=str(tmp_path / "photos"))
+    tracker = PortfolioTrackerAgent(inventory, None, None, Settings(path=str(tmp_path / "s.json")))
+    item = priced_item("collect", 95.0, 40.0)
+    item.photo_path = str(tmp_path / "gone.jpg")
+    tracker.run(scan_state(item))
+    assert inventory.get(item.item_id).photo_path == str(tmp_path / "gone.jpg")
+
+
+# ---------- PortfolioTrackerAgent revaluation (step 12) ----------
 @todo
 def test_revalue_all_adds_history(): ...                          # FR-27
 @todo

@@ -186,8 +186,27 @@ def test_answer_resumes_perceiving(): ...                         # FR-6 (step 7
 def test_two_failed_clarifications_go_to_error(): ...             # FR-7 (step 7)
 @todo
 def test_manual_value_goes_to_deciding(): ...                     # FR-20 (step 8)
-@todo
-def test_save_only_from_done(): ...                               # FR-21 (step 6)
+def test_save_only_from_done(photo, build_pipeline):  # FR-21
+    orch = build_pipeline(REPLIES[:1])
+    orch.start_scan(photo, "vintage_clothing", Goal.FLIP, asking_price=40.0)
+    with pytest.raises(ValueError):
+        orch.save_current_item()                                  # still CONFIRMING: refused
+    assert orch.tracker.inventory.all() == []
+
+
+def test_full_scan_then_save_lands_in_inventory(photo, build_pipeline):  # UC-7: FR-21, FR-23
+    orch = build_pipeline(REPLIES[:1])
+    orch.start_scan(photo, "vintage_clothing", Goal.FLIP, asking_price=40.0)
+    orch.confirm_identification()
+    item_id = orch.state.item.item_id
+    orch.save_current_item()
+    assert orch.stage == Stage.IDLE and orch.state is None
+    saved = orch.tracker.inventory.get(item_id)
+    assert saved.estimated_value == 95.0 and saved.recommendation.value == "buy"
+    # Reload from disk like a fresh app start (FR-23)
+    reloaded = type(orch.tracker.inventory)(orch.tracker.inventory.path, orch.tracker.inventory.photo_dir)
+    reloaded.load()
+    assert reloaded.get(item_id) == saved
 
 
 # ---------- RevaluationScheduler (step 12) ----------

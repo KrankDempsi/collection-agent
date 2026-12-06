@@ -93,7 +93,11 @@ class Orchestrator:
 
     def save_current_item(self) -> None:
         """Hand the item to the PortfolioTracker, DONE -> IDLE. FR-21"""
-        pass
+        if self.stage != Stage.DONE:
+            raise ValueError(f"Can only save a finished scan, not while {self.stage.value}")
+        self.tracker.run(self.state)
+        self._transition(Stage.IDLE)
+        self.state = None
 
     WAITING_STAGES = {Stage.CLARIFYING, Stage.CONFIRMING, Stage.NO_DATA}
 
