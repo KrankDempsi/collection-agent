@@ -93,7 +93,28 @@ class Orchestrator:
 
     def save_current_item(self) -> None:
         """Hand the item to the PortfolioTracker, DONE -> IDLE. FR-21"""
-        pass
+        if self.stage != Stage.DONE:
+            raise ValueError(f"Can only save a finished scan, not while {self.stage.value}")
+        self.tracker.run(self.state)
+        self._transition(Stage.IDLE)
+        self.state = None
+
+    # ---------- Portfolio changes (UC-8). Views change data only through here (NFR-10). ----------
+
+    def update_item(self, item_id: str, **fields) -> None:
+        """Change a saved item's name, attributes or status and save to disk. FR-24"""
+        self.tracker.inventory.update(item_id, **fields)
+        self.tracker.inventory.save()
+
+    def delete_item(self, item_id: str) -> None:
+        """Delete one saved item, its history and its stored photo. FR-25, NFR-14"""
+        self.tracker.inventory.remove(item_id)
+        self.tracker.inventory.save()
+
+    def delete_all_items(self) -> None:
+        """Delete the whole portfolio. The view asks for confirmation first. FR-26"""
+        self.tracker.inventory.delete_all()
+        self.tracker.inventory.save()
 
     WAITING_STAGES = {Stage.CLARIFYING, Stage.CONFIRMING, Stage.NO_DATA}
 

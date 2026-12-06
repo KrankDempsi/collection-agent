@@ -10,6 +10,7 @@ from model.inventory import Inventory
 from model.pipeline_state import PipelineState
 from model.settings import Settings
 from view.confirm_dialog import ConfirmDialog
+from view.edit_item_dialog import EditItemDialog
 from view.result_dialog import ResultDialog
 from view.scan_dialog import ScanDialog
 
@@ -91,17 +92,40 @@ class MainWindow(tk.Tk):
         """Open ScanDialog. UC-1"""
         ScanDialog(self, self.controller, self.registry, self.settings)
 
+    def _selected_item(self):
+        """The highlighted item, or None with a friendly nudge."""
+        selection = self.table.selection()
+        if not selection:
+            messagebox.showinfo("Pick an item", "Click an item in the list first.", parent=self)
+            return None
+        return self.inventory.get(selection[0])
+
     def on_edit(self) -> None:
         """Open EditItemDialog for the selected item. FR-24"""
-        self._not_built("Edit")
+        item = self._selected_item()
+        if item:
+            EditItemDialog(self, self.controller, item, on_saved=self.refresh_inventory)
 
     def on_delete(self) -> None:
         """Confirm, then delete the selected item. FR-25"""
-        self._not_built("Delete")
+        item = self._selected_item()
+        if item and messagebox.askyesno("Delete item", f"Delete \"{item.name}\" and its price history?",
+                                        icon=messagebox.WARNING, parent=self):
+            self.controller.delete_item(item.item_id)
+            self.refresh_inventory()
+            self.status_var.set(f"Deleted {item.name}")
 
     def on_delete_all(self) -> None:
         """Confirm pop-up, then delete the whole portfolio. FR-26"""
-        self._not_built("Delete All")
+        count = len(self.inventory.all())
+        if count == 0:
+            messagebox.showinfo("Nothing to delete", "Your collection is already empty.", parent=self)
+            return
+        if messagebox.askyesno("Delete everything", f"Delete all {count} items in your collection? This can't be undone.",
+                               icon=messagebox.WARNING, parent=self):
+            self.controller.delete_all_items()
+            self.refresh_inventory()
+            self.status_var.set("Collection cleared")
 
     def on_revalue_all(self) -> None:
         """scheduler.run_now(). FR-27"""

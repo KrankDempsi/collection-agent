@@ -62,11 +62,10 @@ class ResultDialog(tk.Toplevel):
         buttons = ttk.Frame(body)
         buttons.pack(fill=tk.X, pady=(12, 0))
         ttk.Button(buttons, text="Close", command=self.on_discard).pack(side=tk.RIGHT)
-        # Saving to the collection arrives in step 6.
-        ttk.Button(buttons, text="Save to collection", state=tk.DISABLED).pack(side=tk.RIGHT, padx=(0, 6))
+        ttk.Button(buttons, text="Save to collection", command=self.on_save).pack(side=tk.RIGHT, padx=(0, 6))
 
     def on_save(self) -> None:
-        """controller.save_current_item(). FR-21 (step 6)"""
+        """controller.save_current_item(). FR-21"""
         self.destroy()
         self.controller.save_current_item()
 
