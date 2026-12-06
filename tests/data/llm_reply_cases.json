@@ -1,0 +1,13 @@
+{
+  "bad": [
+    {"case": "not json", "reply": "It looks like a denim jacket to me!"},
+    {"case": "no name", "reply": "{\"confidence\": 0.9, \"attributes\": {}}"},
+    {"case": "no confidence", "reply": "{\"name\": \"Jacket\", \"attributes\": {}}"},
+    {"case": "confidence too high", "reply": "{\"name\": \"Jacket\", \"confidence\": 1.5}"},
+    {"case": "confidence not a number", "reply": "{\"name\": \"Jacket\", \"confidence\": \"high\"}"},
+    {"case": "attributes not an object", "reply": "{\"name\": \"Jacket\", \"confidence\": 0.9, \"attributes\": [\"Levi's\"]}"}
+  ],
+  "fenced": "```json\n{\"name\": \"Levi's jacket\", \"confidence\": 0.8, \"attributes\": {\"brand\": \"Levi's\"}}\n```",
+  "with_notes": "{\"name\": \"Levi's jacket\", \"confidence\": 0.9, \"attributes\": {\"brand\": \"Levi's\", \"era\": \"1980s\"}, \"authenticity_notes\": [\"tag style looks newer than the 1980s\"]}",
+  "with_condition": "{\"name\": \"Levi's jacket\", \"confidence\": 0.9, \"condition\": 0.6, \"attributes\": {\"brand\": \"Levi's\", \"era\": \"1980s\", \"item_type\": \"jacket\"}}"
+}

@@ -1,29 +1,202 @@
 """Unit tests: Orchestrator state machine and RevaluationScheduler."""
+import json
+import os
+
 import pytest
 
-pytestmark = pytest.mark.skip(reason="stub")
+from controller.orchestrator import TRANSITIONS, Orchestrator, Stage
+from model.item import Goal
+from model.market.mock_source import MockMarketSource
+from tests.unit.conftest import load_data
+
+DATA = os.path.join(os.path.dirname(__file__), "..", "data")
+with open(os.path.join(DATA, "transitions.json")) as f:
+    TRANSITION_DATA = json.load(f)
+REPLIES = load_data("mock_llm_replies.json")       # [0] confident jacket, [1] unsure jacket
+
+todo = pytest.mark.skip(reason="stub: needs agents (later steps)")
 
 
-# Orchestrator
-def test_starts_idle(): ...
-def test_every_transition_in_table_allowed(): ...                 # SRS 3.1
-def test_illegal_transition_raises(): ...                         # SRS 3.1
-def test_bad_photo_stays_idle_and_returns_error(): ...            # FR-8, FR-9
-def test_high_confidence_pauses_in_confirming(): ...              # FR-4
-def test_low_confidence_pauses_in_clarifying(): ...               # FR-5
-def test_answer_resumes_perceiving(): ...                         # FR-6
-def test_two_failed_clarifications_go_to_error(): ...             # FR-7
-def test_corrections_marked_user_provided(): ...                  # FR-11
-def test_no_comps_pauses_in_no_data(): ...                        # FR-17 to FR-19
-def test_manual_value_goes_to_deciding(): ...                     # FR-20
-def test_llm_failure_goes_to_error_nothing_saved(): ...           # FR-32, FR-33
-def test_save_only_from_done(): ...                               # FR-21
-def test_cancel_from_each_waiting_stage(): ...
-def test_every_transition_logged(): ...                           # FR-53, NFR-8
-def test_listeners_notified(): ...
+def make_orch() -> Orchestrator:
+    """Orchestrator with no agents: enough to test the state machine itself."""
+    return Orchestrator(perception=None, research=None, decision=None, tracker=None)
 
-# RevaluationScheduler
+
+def put_in(orch: Orchestrator, stage: Stage) -> Orchestrator:
+    """Jump straight to a stage for testing the move out of it."""
+    orch.stage = stage
+    return orch
+
+
+# ---------- State machine (SRS 3.1) ----------
+
+def test_starts_idle():
+    assert make_orch().stage == Stage.IDLE
+
+
+def test_table_matches_srs_exactly():
+    """The code's transition table and the SRS's (in tests/data) must be identical."""
+    in_code = {(a.value, b.value) for a, targets in TRANSITIONS.items() for b in targets}
+    in_srs = {tuple(pair) for pair in TRANSITION_DATA["legal"]}
+    assert in_code == in_srs
+
+
+@pytest.mark.parametrize("old,new", TRANSITION_DATA["legal"], ids=lambda s: s)
+def test_every_transition_in_table_allowed(old, new):
+    orch = put_in(make_orch(), Stage(old))
+    orch._transition(Stage(new))
+    assert orch.stage == Stage(new)
+
+
+@pytest.mark.parametrize("old,new", TRANSITION_DATA["illegal"], ids=lambda s: s)
+def test_illegal_transition_raises(old, new):
+    orch = put_in(make_orch(), Stage(old))
+    with pytest.raises(ValueError):
+        orch._transition(Stage(new))
+    assert orch.stage == Stage(old)          # a refused move changes nothing
+
+
+# ---------- start_scan / cancel / reset ----------
+
+def test_start_scan_creates_state(photo, build_pipeline):  # FR-1
+    orch = build_pipeline(REPLIES[:1])
+    assert orch.start_scan(photo, "vintage_clothing", Goal.FLIP, asking_price=40.0) is None
+    s = orch.state
+    assert (s.photo_path, s.domain, s.goal, s.asking_price) == (photo, "vintage_clothing", Goal.FLIP, 40.0)
+
+
+def test_cannot_start_scan_twice(photo, build_pipeline):
+    orch = build_pipeline(REPLIES[:1])
+    orch.start_scan(photo, "vintage_clothing", Goal.COLLECT)
+    with pytest.raises(ValueError):
+        orch.start_scan(photo, "plush", Goal.COLLECT)
+
+
+@pytest.mark.parametrize("stage", [Stage.CLARIFYING, Stage.CONFIRMING, Stage.NO_DATA])
+def test_cancel_from_each_waiting_stage(stage, photo, build_pipeline):
+    orch = build_pipeline(REPLIES[:1])
+    orch.start_scan(photo, "vintage_clothing", Goal.COLLECT)
+    put_in(orch, stage)
+    orch.cancel()
+    assert orch.stage == Stage.IDLE and orch.state is None
+
+
+def test_cancel_while_idle_does_nothing():
+    orch = make_orch()
+    orch.cancel()
+    assert orch.stage == Stage.IDLE
+
+
+def test_cancel_not_allowed_mid_work():
+    orch = put_in(make_orch(), Stage.RESEARCHING)
+    with pytest.raises(ValueError):
+        orch.cancel()
+
+
+@pytest.mark.parametrize("stage", [Stage.DONE, Stage.ERROR])
+def test_reset_from_done_or_error(stage):
+    orch = put_in(make_orch(), stage)
+    orch.reset()
+    assert orch.stage == Stage.IDLE
+
+
+# ---------- Step log + listeners ----------
+
+def test_every_transition_logged(photo, build_pipeline):  # FR-53, NFR-8
+    orch = build_pipeline(REPLIES[:1])
+    orch.start_scan(photo, "vintage_clothing", Goal.COLLECT)
+    moves = [(e.stage, e.result) for e in orch.state.step_log if e.agent == "orchestrator"]
+    assert moves == [("perceiving", "idle -> perceiving"), ("confirming", "perceiving -> confirming")]
+    assert any(e.agent == "perception" for e in orch.state.step_log)   # agents log their own work too
+
+
+def test_listeners_notified(photo, build_pipeline):
+    orch = build_pipeline(REPLIES[:1])
+    heard = []
+    orch.add_listener(lambda stage, state: heard.append(stage))
+    orch.start_scan(photo, "vintage_clothing", Goal.COLLECT)
+    assert heard == [Stage.PERCEIVING, Stage.CONFIRMING]
+
+
+# ---------- Running the agents ----------
+
+def test_bad_photo_stays_idle_and_returns_error(tmp_path, build_pipeline):  # FR-8, FR-9
+    orch = build_pipeline(REPLIES[:1])
+    error = orch.start_scan(str(tmp_path / "missing.jpg"), "vintage_clothing", Goal.COLLECT)
+    assert error and orch.stage == Stage.IDLE and orch.state is None
+    assert orch.perception.llm.calls == []                       # the AI was never called
+
+
+def test_high_confidence_pauses_in_confirming(photo, build_pipeline):  # FR-4
+    orch = build_pipeline(REPLIES[:1])
+    orch.start_scan(photo, "vintage_clothing", Goal.COLLECT)
+    assert orch.stage == Stage.CONFIRMING and orch.state.item.confidence == 0.85
+
+
+def test_low_confidence_pauses_in_clarifying(photo, build_pipeline):  # FR-5
+    orch = build_pipeline(REPLIES[1:])
+    orch.start_scan(photo, "vintage_clothing", Goal.COLLECT)
+    assert orch.stage == Stage.CLARIFYING and orch.state.clarification_question
+
+
+def test_confirm_runs_research_through_to_done(photo, build_pipeline):  # FR-12, FR-13
+    orch = build_pipeline(REPLIES[:1])
+    orch.start_scan(photo, "vintage_clothing", Goal.FLIP, asking_price=40.0)
+    orch.confirm_identification()
+    item = orch.state.item
+    assert orch.stage == Stage.DONE
+    assert item.estimated_value == 95.0 and item.comps_count == 3
+
+
+def test_corrections_marked_user_provided(photo, build_pipeline):  # FR-10, FR-11
+    orch = build_pipeline(REPLIES[:1])
+    orch.start_scan(photo, "vintage_clothing", Goal.COLLECT)
+    orch.confirm_identification({"name": "Levi's 70505 jacket", "era": "1970s"})
+    item = orch.state.item
+    assert item.name == "Levi's 70505 jacket" and item.attributes["era"] == "1970s"
+    assert item.user_provided_fields == {"name", "era"}
+
+
+def test_no_comps_pauses_in_no_data(photo, build_pipeline):  # FR-17 to FR-18
+    orch = build_pipeline(REPLIES[:1], sources=[MockMarketSource([])])
+    orch.start_scan(photo, "vintage_clothing", Goal.COLLECT)
+    orch.confirm_identification()
+    assert orch.stage == Stage.NO_DATA and orch.state.no_data_reason
+    assert orch.state.item.estimated_value is None
+
+
+def test_llm_failure_goes_to_error_nothing_saved(photo, build_pipeline):  # FR-32, FR-33
+    orch = build_pipeline(REPLIES[:1], llm_fail_times=1)
+    orch.start_scan(photo, "vintage_clothing", Goal.COLLECT)
+    assert orch.stage == Stage.ERROR and orch.state.item is None
+    assert "AI service" in orch.state.error and "LLMError" not in orch.state.error   # plain language (NFR-12)
+
+
+def test_unreadable_ai_reply_goes_to_error(photo, build_pipeline):
+    orch = build_pipeline(["not json at all"])
+    orch.start_scan(photo, "vintage_clothing", Goal.COLLECT)
+    assert orch.stage == Stage.ERROR and "couldn't be read" in orch.state.error
+
+
+# ---------- Need later steps ----------
+
+@todo
+def test_answer_resumes_perceiving(): ...                         # FR-6 (step 7)
+@todo
+def test_two_failed_clarifications_go_to_error(): ...             # FR-7 (step 7)
+@todo
+def test_manual_value_goes_to_deciding(): ...                     # FR-20 (step 8)
+@todo
+def test_save_only_from_done(): ...                               # FR-21 (step 6)
+
+
+# ---------- RevaluationScheduler (step 12) ----------
+
+@todo
 def test_off_schedule_never_fires(): ...                          # FR-37
+@todo
 def test_restart_uses_new_interval(): ...                         # FR-37
+@todo
 def test_run_now_calls_revalue_all_in_background(): ...           # FR-27, NFR-3
+@todo
 def test_alerts_passed_to_callback(): ...                         # FR-28

@@ -1,0 +1,6 @@
+{
+  "vintage_clothing": "{\"name\": \"Levi's Type III trucker jacket\", \"confidence\": 0.85, \"condition\": 0.9, \"attributes\": {\"brand\": \"Levi's\", \"era\": \"1980s\", \"item_type\": \"jacket\", \"material\": \"denim\"}}",
+  "sports_memorabilia": "{\"name\": \"1996 Kobe Bryant Topps rookie card\", \"confidence\": 0.9, \"condition\": 0.8, \"attributes\": {\"player\": \"Kobe Bryant\", \"team\": \"Lakers\", \"year\": \"1996\", \"item_type\": \"card\"}}",
+  "plush": "{\"name\": \"Ty Beanie Baby Princess bear\", \"confidence\": 0.88, \"condition\": 1.0, \"attributes\": {\"maker\": \"Ty\", \"character\": \"Princess\", \"year\": \"1997\", \"hang_tag\": \"yes\"}}",
+  "imported_collectibles": "{\"name\": \"Vintage Japanese Kokeshi doll\", \"confidence\": 0.8, \"condition\": 0.85, \"attributes\": {\"country_of_origin\": \"Japan\", \"maker\": \"unknown\", \"series\": \"Kokeshi\"}}"
+}

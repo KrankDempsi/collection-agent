@@ -3,6 +3,7 @@ from enum import Enum
 from typing import Callable
 
 from model.agents.decision import DecisionAgent
+from model.agents.llm_client import LLMError
 from model.agents.perception import PerceptionAgent
 from model.agents.portfolio_tracker import PortfolioTrackerAgent
 from model.agents.research import ResearchAgent
@@ -53,13 +54,22 @@ class Orchestrator:
 
     def add_listener(self, fn: Listener) -> None:
         """Views register to hear stage changes."""
-        pass
+        self._listeners.append(fn)
 
     def start_scan(self, photo_path: str, domain: str, goal: Goal,
                    asking_price: float | None = None) -> str | None:
         """Validate the photo (return the error and stay IDLE if bad), else
         IDLE -> PERCEIVING and run until the pipeline pauses. FR-1, FR-8, FR-9"""
-        pass
+        if self.stage != Stage.IDLE:
+            raise ValueError(f"Can't start a scan while {self.stage.value}")
+        error = PerceptionAgent.validate_photo(photo_path)
+        if error:
+            return error
+        self.state = PipelineState(photo_path=photo_path, domain=domain,
+                                   goal=goal, asking_price=asking_price)
+        self._transition(Stage.PERCEIVING)
+        self._run_until_pause()
+        return None
 
     def submit_clarification(self, answer: str) -> None:
         """CLARIFYING -> PERCEIVING with the user's answer. FR-6"""
@@ -67,7 +77,15 @@ class Orchestrator:
 
     def confirm_identification(self, corrections: dict | None = None) -> None:
         """Apply corrections (marked user-provided), CONFIRMING -> RESEARCHING. FR-10, FR-11"""
-        pass
+        item = self.state.item
+        for field, value in (corrections or {}).items():
+            if field == "name":
+                item.name = value
+            else:
+                item.attributes[field] = value
+            item.user_provided_fields.add(field)
+        self._transition(Stage.RESEARCHING)
+        self._run_until_pause()
 
     def submit_manual_value(self, value: float) -> None:
         """Record a user-provided value, NO_DATA -> DECIDING. FR-20"""
@@ -77,19 +95,69 @@ class Orchestrator:
         """Hand the item to the PortfolioTracker, DONE -> IDLE. FR-21"""
         pass
 
+    WAITING_STAGES = {Stage.CLARIFYING, Stage.CONFIRMING, Stage.NO_DATA}
+
     def cancel(self) -> None:
         """From any waiting stage back to IDLE; nothing saved. FR-32"""
-        pass
+        if self.stage == Stage.IDLE:
+            return
+        if self.stage not in self.WAITING_STAGES:
+            raise ValueError(f"Can't cancel while {self.stage.value}")
+        self._transition(Stage.IDLE)
+        self.state = None
 
     def reset(self) -> None:
         """DONE/ERROR -> IDLE."""
-        pass
+        if self.stage not in (Stage.DONE, Stage.ERROR):
+            raise ValueError(f"Can't reset while {self.stage.value}")
+        self._transition(Stage.IDLE)
+        self.state = None
 
     def _transition(self, new: Stage) -> None:
         """Change stage if TRANSITIONS allows it (else ValueError), log it, notify listeners. FR-53"""
-        pass
+        old = self.stage
+        if new not in TRANSITIONS[old]:
+            raise ValueError(f"Illegal transition: {old.value} -> {new.value}")
+        self.stage = new
+        if self.state is not None:
+            self.state.log(new.value, "orchestrator", f"{old.value} -> {new.value}")
+        for fn in self._listeners:
+            fn(new, self.state)
 
     def _run_until_pause(self) -> None:
         """Advance through agents until a waiting stage, DONE or ERROR.
         Catches LLMError -> ERROR so the app never crashes. FR-32, FR-33"""
-        pass
+        try:
+            while True:
+                if self.stage == Stage.PERCEIVING:
+                    self.perception.run(self.state)
+                    if self.perception.needs_clarification(self.state):
+                        self.state.clarification_question = self.perception.build_question(self.state)
+                        self._transition(Stage.CLARIFYING)
+                    else:
+                        self._transition(Stage.CONFIRMING)
+                    return                                   # wait for the user
+                elif self.stage == Stage.RESEARCHING:
+                    self.research.run(self.state)
+                    if self.state.no_data_reason:
+                        self._transition(Stage.NO_DATA)
+                        return                               # wait for the user
+                    self._transition(Stage.DECIDING)
+                elif self.stage == Stage.DECIDING:
+                    self.decision.run(self.state)            # BUY/PASS rules arrive in step 5
+                    self._transition(Stage.DONE)
+                    return
+                else:
+                    return
+        except LLMError as e:
+            self._fail("Couldn't reach the AI service. Please try again in a moment.", e)
+        except ValueError as e:
+            self._fail("The AI's answer couldn't be read. Please try the scan again.", e)
+        except Exception as e:                               # FR-33: never crash the app
+            self._fail("Something went wrong during the scan. Please try again.", e)
+
+    def _fail(self, message: str, cause: Exception) -> None:
+        """Record a plain-language error (NFR-12), log the real cause, go to ERROR."""
+        self.state.error = message
+        self.state.log(self.stage.value, "orchestrator", f"error: {type(cause).__name__}: {cause}")
+        self._transition(Stage.ERROR)

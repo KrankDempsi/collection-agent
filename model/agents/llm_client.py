@@ -32,6 +32,29 @@ class ClaudeClient(LLMClient):
         pass
 
 
+class DemoLLMClient(LLMClient):
+    """Demo mode: one canned answer per domain, never runs out. Picks the answer whose
+    domain name appears in the prompt (every identify prompt names its domain)."""
+
+    def __init__(self, replies_by_domain: dict[str, str]):
+        self.replies_by_domain = replies_by_domain
+        self.calls: list[tuple[str, str | None]] = []
+
+    @classmethod
+    def from_file(cls, path: str) -> "DemoLLMClient":
+        import json
+        with open(path) as f:
+            return cls(json.load(f))
+
+    def complete(self, prompt: str, image_path: str | None = None) -> str:
+        self.calls.append((prompt, image_path))
+        lowered = prompt.lower()
+        for domain, reply in self.replies_by_domain.items():
+            if domain.replace("_", " ") in lowered:
+                return reply
+        return next(iter(self.replies_by_domain.values()))
+
+
 class MockLLMClient(LLMClient):
     """Returns canned replies in order; can fail a set number of times. NFR-5"""
 

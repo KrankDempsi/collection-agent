@@ -1,0 +1,72 @@
+"""Demo mode (what `python3 main.py` runs with no API keys): its data must be valid, and a
+full fake scan must finish for every hobby. The demo data lives in data/demo/."""
+import json
+import os
+from datetime import date, timedelta
+
+import pytest
+
+from controller.orchestrator import Orchestrator, Stage
+from model.agents.decision import DecisionAgent
+from model.agents.llm_client import DemoLLMClient
+from model.agents.perception import PerceptionAgent
+from model.agents.research import ResearchAgent
+from model.domains.registry import DomainRegistry
+from model.item import Goal
+from model.market.comps_cache import CompsCache
+from model.market.mock_source import MockMarketSource
+from model.market.source import Comp
+
+DEMO = os.path.join(os.path.dirname(__file__), "..", "..", "data", "demo")
+DOMAINS = [a.name for a in DomainRegistry().all()]
+
+
+def demo_pipeline(tmp_path) -> Orchestrator:
+    """Built the same way main.py builds it when there are no keys."""
+    registry = DomainRegistry()
+    llm = DemoLLMClient.from_file(os.path.join(DEMO, "llm_replies.json"))
+    source = MockMarketSource.from_demo_file(os.path.join(DEMO, "comps.json"))
+    research = ResearchAgent([source], CompsCache(str(tmp_path / "cache")), registry)
+    return Orchestrator(PerceptionAgent(llm, registry), research, DecisionAgent(), tracker=None)
+
+
+def test_demo_has_a_reply_for_every_hobby():
+    with open(os.path.join(DEMO, "llm_replies.json")) as f:
+        replies = json.load(f)
+    assert set(replies) == set(DOMAINS)
+    agent = PerceptionAgent(DemoLLMClient(replies), DomainRegistry())
+    for domain, reply in replies.items():
+        agent._parse_reply(reply)                                   # every demo reply is valid
+
+
+def test_demo_comps_are_valid_and_recent():  # NFR-16
+    source = MockMarketSource.from_demo_file(os.path.join(DEMO, "comps.json"))
+    assert source.comps
+    for comp in source.comps:
+        assert isinstance(comp, Comp)
+        assert comp.date >= date.today() - timedelta(days=ResearchAgent.LOOKBACK_DAYS)
+
+
+def test_demo_llm_answers_for_the_hobby_in_the_prompt():
+    registry = DomainRegistry()
+    llm = DemoLLMClient.from_file(os.path.join(DEMO, "llm_replies.json"))
+    for adapter in registry.all():
+        prompt = PerceptionAgent._fallback_prompt(adapter, None)
+        assert llm.complete(prompt) == llm.replies_by_domain[adapter.name]
+
+
+def test_match_query_only_returns_matching_titles():
+    source = MockMarketSource.from_demo_file(os.path.join(DEMO, "comps.json"))
+    found = source.search({"player": "Kobe Bryant"}, since=date.today() - timedelta(days=90))
+    assert found and all("kobe" in c.title.lower() for c in found)
+
+
+@pytest.mark.parametrize("domain", DOMAINS)
+def test_full_demo_scan_finishes_for_every_hobby(domain, photo, tmp_path):  # UC-1 + UC-5 path
+    orch = demo_pipeline(tmp_path)
+    assert orch.start_scan(photo, domain, Goal.FLIP, asking_price=20.0) is None
+    assert orch.stage == Stage.CONFIRMING
+    orch.confirm_identification()
+    item = orch.state.item
+    assert orch.stage == Stage.DONE, orch.state.no_data_reason or orch.state.error
+    assert item.estimated_value > 0 and item.comps_count >= 2
