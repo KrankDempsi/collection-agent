@@ -33,10 +33,16 @@ class ClaudeClient(LLMClient):
 
 
 class DemoLLMClient(LLMClient):
-    """Demo mode: one canned answer per domain, never runs out. Picks the answer whose
-    domain name appears in the prompt (every identify prompt names its domain)."""
+    """Demo mode: canned answers per domain, never runs out. Picks the answer whose
+    domain name appears in the prompt (every identify prompt names its domain).
 
-    def __init__(self, replies_by_domain: dict[str, str]):
+    A domain can have two answers [unsure, sure]: the second is used once the prompt
+    carries the owner's answer ("The owner adds: ..."), so the demo can show a question.
+    """
+
+    OWNER_ANSWER_MARKER = "the owner adds:"
+
+    def __init__(self, replies_by_domain: dict[str, str | list[str]]):
         self.replies_by_domain = replies_by_domain
         self.calls: list[tuple[str, str | None]] = []
 
@@ -49,10 +55,11 @@ class DemoLLMClient(LLMClient):
     def complete(self, prompt: str, image_path: str | None = None) -> str:
         self.calls.append((prompt, image_path))
         lowered = prompt.lower()
-        for domain, reply in self.replies_by_domain.items():
-            if domain.replace("_", " ") in lowered:
-                return reply
-        return next(iter(self.replies_by_domain.values()))
+        reply = next((r for d, r in self.replies_by_domain.items() if d.replace("_", " ") in lowered),
+                     next(iter(self.replies_by_domain.values())))
+        if isinstance(reply, list):
+            return reply[1] if self.OWNER_ANSWER_MARKER in lowered else reply[0]
+        return reply
 
 
 class MockLLMClient(LLMClient):

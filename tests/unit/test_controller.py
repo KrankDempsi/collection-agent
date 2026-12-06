@@ -234,10 +234,44 @@ def test_delete_all_items_empties_and_persists(stocked):  # FR-26
 
 # ---------- Need later steps ----------
 
-@todo
-def test_answer_resumes_perceiving(): ...                         # FR-6 (step 7)
-@todo
-def test_two_failed_clarifications_go_to_error(): ...             # FR-7 (step 7)
+# ---------- Clarifying questions (UC-2) ----------
+
+CLARIFY = load_data("clarify_sequences.json")
+
+
+def test_answer_resumes_perceiving(photo, build_pipeline):  # FR-6
+    orch = build_pipeline(CLARIFY["unsure_then_sure"])
+    orch.start_scan(photo, "vintage_clothing", Goal.COLLECT)
+    assert orch.stage == Stage.CLARIFYING
+    orch.submit_clarification("it has a red tab on the pocket")
+    assert orch.stage == Stage.CONFIRMING and orch.state.item.confidence == 0.88
+    assert "red tab" in orch.perception.llm.calls[-1][0]          # the answer went to the AI
+    assert orch.state.clarification_count == 1
+
+
+def test_second_question_is_allowed(photo, build_pipeline):  # FR-7: up to 2 questions
+    orch = build_pipeline(CLARIFY["unsure_twice_then_sure"])
+    orch.start_scan(photo, "vintage_clothing", Goal.COLLECT)
+    orch.submit_clarification("it's Levi's")
+    assert orch.stage == Stage.CLARIFYING
+    orch.submit_clarification("from the 1980s")
+    assert orch.stage == Stage.CONFIRMING
+
+
+def test_two_failed_clarifications_go_to_error(photo, build_pipeline):  # FR-7
+    orch = build_pipeline(CLARIFY["always_unsure"])
+    orch.start_scan(photo, "vintage_clothing", Goal.COLLECT)
+    orch.submit_clarification("no idea")
+    orch.submit_clarification("still no idea")
+    assert orch.stage == Stage.ERROR and "clearer photo" in orch.state.error
+    assert len(orch.perception.llm.calls) == 3                     # first look + 2 answers, then stop
+
+
+def test_answer_only_accepted_when_asked(photo, build_pipeline):
+    orch = build_pipeline(REPLIES[:1])
+    orch.start_scan(photo, "vintage_clothing", Goal.COLLECT)       # confident: no question
+    with pytest.raises(ValueError):
+        orch.submit_clarification("unasked answer")
 @todo
 def test_manual_value_goes_to_deciding(): ...                     # FR-20 (step 8)
 def test_save_only_from_done(photo, build_pipeline):  # FR-21
