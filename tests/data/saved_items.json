@@ -1,0 +1,26 @@
+[
+  {
+    "item_id": "jkt01", "domain": "vintage_clothing", "name": "Levi's Type III trucker jacket",
+    "attributes": {"brand": "Levi's", "era": "1980s", "item_type": "jacket"},
+    "confidence": 0.85, "condition_score": 0.9, "estimated_value": 90.25, "value_source": "live",
+    "comps_count": 3, "comps_sources": ["demo"], "asking_price": 40.0, "goal": "flip",
+    "value_history": [{"date": "2026-12-01T10:00:00", "value": 90.25, "source": "live"}],
+    "status": "owned", "photo_path": "", "recommendation": "buy", "reasons": ["Profit margin is 126%"]
+  },
+  {
+    "item_id": "kobe1", "domain": "sports_memorabilia", "name": "1996 Kobe Bryant Topps rookie card",
+    "attributes": {"player": "Kobe Bryant", "year": "1996", "item_type": "card"},
+    "confidence": 0.9, "condition_score": 0.8, "estimated_value": 225.0, "value_source": "live",
+    "comps_count": 3, "comps_sources": ["demo"], "asking_price": null, "goal": "collect",
+    "value_history": [{"date": "2026-12-01T10:05:00", "value": 225.0, "source": "live"}],
+    "status": "owned", "photo_path": "", "recommendation": "hold", "reasons": ["No asking price given"]
+  },
+  {
+    "item_id": "bear1", "domain": "plush", "name": "Ty Beanie Baby Princess bear",
+    "attributes": {"maker": "Ty", "character": "Princess"},
+    "confidence": 0.88, "condition_score": 1.0, "estimated_value": 27.5, "value_source": "live",
+    "comps_count": 2, "comps_sources": ["demo"], "asking_price": null, "goal": "collect",
+    "value_history": [{"date": "2026-12-01T10:10:00", "value": 27.5, "source": "live"}],
+    "status": "wanted", "photo_path": "", "recommendation": "hold", "reasons": ["No asking price given"]
+  }
+]

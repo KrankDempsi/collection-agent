@@ -5,7 +5,8 @@ import os
 import pytest
 
 from controller.orchestrator import TRANSITIONS, Orchestrator, Stage
-from model.item import Goal
+from model.inventory import Inventory
+from model.item import Goal, Item, ItemStatus
 from model.market.mock_source import MockMarketSource
 from tests.unit.conftest import load_data
 
@@ -176,6 +177,59 @@ def test_unreadable_ai_reply_goes_to_error(photo, build_pipeline):
     orch = build_pipeline(["not json at all"])
     orch.start_scan(photo, "vintage_clothing", Goal.COLLECT)
     assert orch.stage == Stage.ERROR and "couldn't be read" in orch.state.error
+
+
+# ---------- Editing and deleting the portfolio (UC-8) ----------
+
+@pytest.fixture
+def stocked(build_pipeline, tmp_path):
+    """A pipeline whose inventory holds the 3 items from tests/data/saved_items.json, with a stored photo for one."""
+    orch = build_pipeline(REPLIES[:1])
+    inv = orch.tracker.inventory
+    os.makedirs(inv.photo_dir, exist_ok=True)
+    for data in load_data("saved_items.json"):
+        item = Item.from_dict(data)
+        if item.item_id == "jkt01":
+            item.photo_path = os.path.join(inv.photo_dir, "jkt01.jpg")
+            open(item.photo_path, "wb").write(b"\xff\xd8\xff")
+        inv.add(item)
+    inv.save()
+    return orch
+
+
+def reload(orch):
+    fresh = Inventory(orch.tracker.inventory.path, orch.tracker.inventory.photo_dir)
+    fresh.load()
+    return fresh
+
+
+def test_update_item_changes_and_persists(stocked):  # FR-24
+    stocked.update_item("bear1", name="Princess Diana bear", attributes={"maker": "Ty"}, status=ItemStatus.OWNED)
+    item = reload(stocked).get("bear1")
+    assert (item.name, item.attributes, item.status) == ("Princess Diana bear", {"maker": "Ty"}, ItemStatus.OWNED)
+
+
+def test_update_refuses_fields_that_are_not_editable(stocked):  # FR-24
+    with pytest.raises(ValueError):
+        stocked.update_item("jkt01", estimated_value=1_000_000)
+    assert reload(stocked).get("jkt01").estimated_value == 90.25
+
+
+def test_delete_item_removes_it_and_its_photo(stocked):  # FR-25, NFR-14
+    photo = stocked.tracker.inventory.get("jkt01").photo_path
+    stocked.delete_item("jkt01")
+    assert not os.path.exists(photo)
+    assert [i.item_id for i in reload(stocked).all()] == ["kobe1", "bear1"]
+
+
+def test_delete_unknown_item_raises(stocked):
+    with pytest.raises(KeyError):
+        stocked.delete_item("nope")
+
+
+def test_delete_all_items_empties_and_persists(stocked):  # FR-26
+    stocked.delete_all_items()
+    assert reload(stocked).all() == [] and reload(stocked).total_value() == 0
 
 
 # ---------- Need later steps ----------
