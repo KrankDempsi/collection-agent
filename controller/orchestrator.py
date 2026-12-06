@@ -73,7 +73,13 @@ class Orchestrator:
 
     def submit_clarification(self, answer: str) -> None:
         """CLARIFYING -> PERCEIVING with the user's answer. FR-6"""
-        pass
+        if self.stage != Stage.CLARIFYING:
+            raise ValueError(f"No question is waiting for an answer (stage is {self.stage.value})")
+        self.state.user_answer = answer
+        self.state.clarification_count += 1
+        self.state.log("clarifying", "user", f"answered: {answer}")
+        self._transition(Stage.PERCEIVING)
+        self._run_until_pause()
 
     def confirm_identification(self, corrections: dict | None = None) -> None:
         """Apply corrections (marked user-provided), CONFIRMING -> RESEARCHING. FR-10, FR-11"""
@@ -153,6 +159,13 @@ class Orchestrator:
                 if self.stage == Stage.PERCEIVING:
                     self.perception.run(self.state)
                     if self.perception.needs_clarification(self.state):
+                        if not self.perception.can_clarify_again(self.state):        # FR-7: stop after 2 answers
+                            self.state.error = ("I still couldn't identify this item after your answers. "
+                                                "Try a clearer photo, or one that shows the tag or label.")
+                            self.state.log("perceiving", "orchestrator",
+                                           f"gave up after {self.state.clarification_count} answers")
+                            self._transition(Stage.ERROR)
+                            return
                         self.state.clarification_question = self.perception.build_question(self.state)
                         self._transition(Stage.CLARIFYING)
                     else:

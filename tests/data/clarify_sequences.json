@@ -1,0 +1,17 @@
+{
+  "_about": "AI replies in order for a scan with clarifying questions (SRS UC-2, FR-5 to FR-7)",
+  "unsure_then_sure": [
+    "{\"name\": \"Denim jacket\", \"confidence\": 0.55, \"attributes\": {\"item_type\": \"jacket\"}}",
+    "{\"name\": \"Levi's Type III trucker jacket\", \"confidence\": 0.88, \"attributes\": {\"brand\": \"Levi's\", \"era\": \"1980s\", \"item_type\": \"jacket\"}}"
+  ],
+  "unsure_twice_then_sure": [
+    "{\"name\": \"Denim jacket\", \"confidence\": 0.4, \"attributes\": {\"item_type\": \"jacket\"}}",
+    "{\"name\": \"Levi's denim jacket\", \"confidence\": 0.6, \"attributes\": {\"brand\": \"Levi's\", \"item_type\": \"jacket\"}}",
+    "{\"name\": \"Levi's Type III trucker jacket\", \"confidence\": 0.9, \"attributes\": {\"brand\": \"Levi's\", \"era\": \"1980s\", \"item_type\": \"jacket\"}}"
+  ],
+  "always_unsure": [
+    "{\"name\": \"Some jacket\", \"confidence\": 0.3, \"attributes\": {\"item_type\": \"jacket\"}}",
+    "{\"name\": \"Some jacket\", \"confidence\": 0.35, \"attributes\": {\"item_type\": \"jacket\"}}",
+    "{\"name\": \"Some jacket\", \"confidence\": 0.4, \"attributes\": {\"item_type\": \"jacket\"}}"
+  ]
+}

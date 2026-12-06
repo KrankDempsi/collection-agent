@@ -36,7 +36,8 @@ def test_demo_has_a_reply_for_every_hobby():
     assert set(replies) == set(DOMAINS)
     agent = PerceptionAgent(DemoLLMClient(replies), DomainRegistry())
     for domain, reply in replies.items():
-        agent._parse_reply(reply)                                   # every demo reply is valid
+        for r in (reply if isinstance(reply, list) else [reply]):
+            agent._parse_reply(r)                                   # every demo reply is valid
 
 
 def test_demo_comps_are_valid_and_recent():  # NFR-16
@@ -51,8 +52,9 @@ def test_demo_llm_answers_for_the_hobby_in_the_prompt():
     registry = DomainRegistry()
     llm = DemoLLMClient.from_file(os.path.join(DEMO, "llm_replies.json"))
     for adapter in registry.all():
-        prompt = PerceptionAgent._fallback_prompt(adapter, None)
-        assert llm.complete(prompt) == llm.replies_by_domain[adapter.name]
+        expected = llm.replies_by_domain[adapter.name]
+        first = expected[0] if isinstance(expected, list) else expected
+        assert llm.complete(PerceptionAgent._fallback_prompt(adapter, None)) == first
 
 
 def test_match_query_only_returns_matching_titles():
@@ -68,10 +70,20 @@ def test_match_query_uses_whole_words():
     assert found and all("jacket" not in c.title.lower() for c in found)
 
 
+def test_demo_shows_a_question_for_imported_collectibles(photo, tmp_path):  # so the demo can show UC-2
+    orch = demo_pipeline(tmp_path)
+    orch.start_scan(photo, "imported_collectibles", Goal.COLLECT)
+    assert orch.stage == Stage.CLARIFYING
+    orch.submit_clarification("it's a Kokeshi doll")
+    assert orch.stage == Stage.CONFIRMING and orch.state.item.name == "Vintage Japanese Kokeshi doll"
+
+
 @pytest.mark.parametrize("domain", DOMAINS)
 def test_full_demo_scan_finishes_for_every_hobby(domain, photo, tmp_path):  # UC-1 + UC-5 path
     orch = demo_pipeline(tmp_path)
     assert orch.start_scan(photo, domain, Goal.FLIP, asking_price=20.0) is None
+    if orch.stage == Stage.CLARIFYING:                       # some demo hobbies ask a question first
+        orch.submit_clarification("it's a Kokeshi doll")
     assert orch.stage == Stage.CONFIRMING
     orch.confirm_identification()
     item = orch.state.item

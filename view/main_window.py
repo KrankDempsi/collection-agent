@@ -9,6 +9,7 @@ from model.domains.registry import DomainRegistry
 from model.inventory import Inventory
 from model.pipeline_state import PipelineState
 from model.settings import Settings
+from view.clarify_dialog import ClarifyDialog
 from view.confirm_dialog import ConfirmDialog
 from view.edit_item_dialog import EditItemDialog
 from view.result_dialog import ResultDialog
@@ -167,10 +168,7 @@ class MainWindow(tk.Tk):
             messagebox.showerror("Scan stopped", state.error, parent=self)       # NFR-12: plain language
             self.controller.reset()
         elif stage == Stage.CLARIFYING:
-            # Answering the agent's question arrives in step 7.
-            messagebox.showinfo("Not sure yet", f"{state.clarification_question}\n\n"
-                                "Answering questions isn't built yet, so this scan will stop.", parent=self)
-            self.controller.cancel()
+            ClarifyDialog(self, self.controller, state.clarification_question, state.item)
         elif stage == Stage.NO_DATA:
             # Entering a value by hand arrives in step 8.
             messagebox.showinfo("No price data", state.no_data_reason, parent=self)
