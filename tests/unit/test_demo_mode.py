@@ -61,6 +61,13 @@ def test_match_query_only_returns_matching_titles():
     assert found and all("kobe" in c.title.lower() for c in found)
 
 
+def test_match_query_uses_whole_words():
+    """Bug caught in step 5: the plush maker "Ty" matched "Type III jacket" and pulled a jacket sale into a plush value."""
+    source = MockMarketSource.from_demo_file(os.path.join(DEMO, "comps.json"))
+    found = source.search({"maker": "Ty"}, since=date.today() - timedelta(days=90))
+    assert found and all("jacket" not in c.title.lower() for c in found)
+
+
 @pytest.mark.parametrize("domain", DOMAINS)
 def test_full_demo_scan_finishes_for_every_hobby(domain, photo, tmp_path):  # UC-1 + UC-5 path
     orch = demo_pipeline(tmp_path)

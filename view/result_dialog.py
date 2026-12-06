@@ -2,6 +2,17 @@
 import tkinter as tk
 from tkinter import ttk
 
+from model.item import Recommendation
+
+# How each recommendation is shown: plain words + one colour (NFR-12).
+RECOMMENDATION_STYLE: dict[Recommendation, tuple[str, str]] = {
+    Recommendation.BUY: ("BUY", "#1b7f3b"),
+    Recommendation.PASS: ("PASS", "#b00020"),
+    Recommendation.HOLD: ("HOLD", "#1f5fa8"),
+    Recommendation.SELL: ("SELL", "#b35c00"),
+    Recommendation.INSUFFICIENT_DATA: ("NOT ENOUGH DATA", "#555555"),
+}
+
 
 class ResultDialog(tk.Toplevel):
     def __init__(self, parent, controller, state):
@@ -31,10 +42,15 @@ class ResultDialog(tk.Toplevel):
         if item.asking_price is not None:
             ttk.Label(body, text=f"Asking price: ${item.asking_price:,.2f}").pack(anchor=tk.W, pady=(6, 0))
 
-        rec = item.recommendation.value.replace("_", " ").upper() if item.recommendation else "—"
-        ttk.Label(body, text=f"Recommendation: {rec}", font=("TkDefaultFont", 12, "bold")).pack(anchor=tk.W, pady=(10, 0))
-        for reason in item.reasons:                                                         # FR-16
-            ttk.Label(body, text=f"• {reason}", wraplength=420).pack(anchor=tk.W)
+        label, colour = RECOMMENDATION_STYLE.get(item.recommendation, ("—", "#555555"))
+        banner = tk.Label(body, text=label, bg=colour, fg="white", font=("TkDefaultFont", 16, "bold"),
+                          padx=14, pady=4)
+        banner.pack(anchor=tk.W, pady=(12, 4))
+        if item.reasons:                                                                    # FR-16
+            ttk.Label(body, text=item.reasons[0], wraplength=440,
+                      font=("TkDefaultFont", 11, "bold")).pack(anchor=tk.W)                 # the main reason
+            for reason in item.reasons[1:]:
+                ttk.Label(body, text=f"• {reason}", wraplength=440).pack(anchor=tk.W)
 
         ttk.Label(body, text="What the agents did", foreground="gray").pack(anchor=tk.W, pady=(12, 2))  # FR-53
         log = tk.Text(body, height=8, width=60, wrap=tk.WORD, font=("TkFixedFont", 10))
