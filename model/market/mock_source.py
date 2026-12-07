@@ -47,7 +47,10 @@ class MockMarketSource(MarketSource):
             raise MarketSourceError("mock source is down")
         found = [c for c in self.comps if c.date >= since]
         if self.match_query:
-            # Whole words only: "Ty" (the plush maker) must not match "Type III jacket".
-            patterns = [re.compile(rf"\b{re.escape(str(v).lower())}\b") for v in query.values() if v]
-            found = [c for c in found if any(p.search(c.title.lower()) for p in patterns)]
+            # The query's first value is the main identifier (brand, player, maker, country);
+            # a sale only matches if it names it, as a whole word ("Ty" must not match "Type III").
+            values = [str(v).lower() for v in query.values() if v]
+            if values:
+                main = re.compile(rf"\b{re.escape(values[0])}\b")
+                found = [c for c in found if main.search(c.title.lower())]
         return found

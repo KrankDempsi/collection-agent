@@ -7,7 +7,7 @@ from model.agents.llm_client import LLMError
 from model.agents.perception import PerceptionAgent
 from model.agents.portfolio_tracker import PortfolioTrackerAgent
 from model.agents.research import ResearchAgent
-from model.item import Goal
+from model.item import Goal, ValueSource
 from model.pipeline_state import PipelineState
 
 
@@ -95,7 +95,16 @@ class Orchestrator:
 
     def submit_manual_value(self, value: float) -> None:
         """Record a user-provided value, NO_DATA -> DECIDING. FR-20"""
-        pass
+        if self.stage != Stage.NO_DATA:
+            raise ValueError(f"A value can only be entered when no price data was found (stage is {self.stage.value})")
+        if not value or value <= 0:
+            raise ValueError("The value must be a positive number")
+        item = self.state.item
+        item.record_value(round(float(value), 2), ValueSource.USER)          # FR-20: marked as yours
+        item.comps_count, item.comps_sources = 0, []
+        self.state.log("no_data", "user", f"entered a value of ${value:,.2f}")
+        self._transition(Stage.DECIDING)
+        self._run_until_pause()
 
     def save_current_item(self) -> None:
         """Hand the item to the PortfolioTracker, DONE -> IDLE. FR-21"""

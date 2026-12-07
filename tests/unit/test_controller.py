@@ -6,7 +6,7 @@ import pytest
 
 from controller.orchestrator import TRANSITIONS, Orchestrator, Stage
 from model.inventory import Inventory
-from model.item import Goal, Item, ItemStatus
+from model.item import Goal, Item, ItemStatus, Recommendation, ValueSource
 from model.market.mock_source import MockMarketSource
 from tests.unit.conftest import load_data
 
@@ -272,8 +272,47 @@ def test_answer_only_accepted_when_asked(photo, build_pipeline):
     orch.start_scan(photo, "vintage_clothing", Goal.COLLECT)       # confident: no question
     with pytest.raises(ValueError):
         orch.submit_clarification("unasked answer")
-@todo
-def test_manual_value_goes_to_deciding(): ...                     # FR-20 (step 8)
+# ---------- No price data: entering a value by hand (UC-6) ----------
+
+def no_data_scan(photo, build_pipeline, goal=Goal.FLIP, price=40.0):
+    orch = build_pipeline(REPLIES[:1], sources=[MockMarketSource([])])
+    orch.start_scan(photo, "vintage_clothing", goal, asking_price=price)
+    orch.confirm_identification()
+    assert orch.stage == Stage.NO_DATA
+    return orch
+
+
+def test_manual_value_goes_to_deciding(photo, build_pipeline):  # FR-20
+    orch = no_data_scan(photo, build_pipeline)
+    orch.submit_manual_value(120.0)
+    item = orch.state.item
+    assert orch.stage == Stage.DONE
+    assert (item.estimated_value, item.value_source) == (120.0, ValueSource.USER)
+    assert item.recommendation == Recommendation.BUY                     # 200% margin on a $40 flip
+    assert "entered by you" in " ".join(item.reasons)
+
+
+def test_manual_value_survives_saving(photo, build_pipeline):  # FR-20, FR-36 groundwork
+    orch = no_data_scan(photo, build_pipeline)
+    orch.submit_manual_value(120.0)
+    item_id = orch.state.item.item_id
+    orch.save_current_item()
+    assert reload(orch).get(item_id).value_source == ValueSource.USER
+
+
+@pytest.mark.parametrize("bad", [0, -5])
+def test_manual_value_must_be_positive(bad, photo, build_pipeline):
+    orch = no_data_scan(photo, build_pipeline)
+    with pytest.raises(ValueError):
+        orch.submit_manual_value(bad)
+    assert orch.stage == Stage.NO_DATA                                   # still waiting, nothing invented
+
+
+def test_manual_value_only_when_no_data(photo, build_pipeline):
+    orch = build_pipeline(REPLIES[:1])
+    orch.start_scan(photo, "vintage_clothing", Goal.FLIP, asking_price=40.0)
+    with pytest.raises(ValueError):
+        orch.submit_manual_value(120.0)
 def test_save_only_from_done(photo, build_pipeline):  # FR-21
     orch = build_pipeline(REPLIES[:1])
     orch.start_scan(photo, "vintage_clothing", Goal.FLIP, asking_price=40.0)

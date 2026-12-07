@@ -2,7 +2,7 @@
 import tkinter as tk
 from tkinter import ttk
 
-from model.item import Recommendation
+from model.item import Recommendation, ValueSource
 
 # How each recommendation is shown: plain words + one colour (NFR-12).
 RECOMMENDATION_STYLE: dict[Recommendation, tuple[str, str]] = {
@@ -37,8 +37,11 @@ class ResultDialog(tk.Toplevel):
         value = f"${item.estimated_value:,.2f}" if item.estimated_value is not None else "unknown"
         source = f" ({item.value_source.value})" if item.value_source else ""
         ttk.Label(body, text=f"Estimated value: {value}{source}", font=("TkDefaultFont", 12)).pack(anchor=tk.W, pady=(6, 0))
-        ttk.Label(body, text=f"Based on {item.comps_count} recent sales from {', '.join(item.comps_sources) or 'no source'}",
-                  foreground="gray").pack(anchor=tk.W)                                      # FR-13
+        if item.value_source == ValueSource.USER:                                          # FR-20
+            basis = "Value entered by you (no recent sales were found)"
+        else:
+            basis = f"Based on {item.comps_count} recent sales from {', '.join(item.comps_sources) or 'no source'}"
+        ttk.Label(body, text=basis, foreground="gray").pack(anchor=tk.W)                    # FR-13
         if item.asking_price is not None:
             ttk.Label(body, text=f"Asking price: ${item.asking_price:,.2f}").pack(anchor=tk.W, pady=(6, 0))
 

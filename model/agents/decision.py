@@ -1,6 +1,6 @@
 """DecisionAgent: recommends BUY / PASS / SELL / HOLD / INSUFFICIENT_DATA."""
 from model.agents.base_agent import Agent
-from model.item import Goal, Item, Recommendation
+from model.item import Goal, Item, Recommendation, ValueSource
 from model.pipeline_state import PipelineState
 
 
@@ -42,7 +42,8 @@ class DecisionAgent(Agent):
             headline = (f"The asking price is {'at or below' if rec == Recommendation.BUY else 'above'} "
                         "what it's worth.")
 
-        reasons = [headline, f"Estimated value: ${value:,.2f}"]
+        entered = " (entered by you, no sales data)" if item.value_source == ValueSource.USER else ""
+        reasons = [headline, f"Estimated value: ${value:,.2f}{entered}"]
         if price is not None:
             reasons.append(f"Asking price: ${price:,.2f}")
         reasons.append(f"Condition: {item.condition_score:.0%}")

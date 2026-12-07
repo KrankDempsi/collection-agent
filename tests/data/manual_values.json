@@ -1,0 +1,10 @@
+{
+  "_about": "What a user might type into the No price data box (SRS UC-6, FR-20)",
+  "valid": [
+    {"typed": "120", "value": 120.0},
+    {"typed": "$89.99", "value": 89.99},
+    {"typed": " 1,250 ", "value": 1250.0},
+    {"typed": "0.50", "value": 0.5}
+  ],
+  "invalid": ["", "0", "-5", "free", "$", "12abc"]
+}
