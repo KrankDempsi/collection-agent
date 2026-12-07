@@ -1,0 +1,35 @@
+{
+  "_about": "Sample attributes per hobby (SRS FR-47 to FR-52). 'clean' = nothing wrong; 'flagged' = should raise an authenticity warning.",
+  "vintage_clothing": {
+    "clean":   {"brand": "Levi's", "era": "1980s", "item_type": "jacket", "material": "denim", "tag_style": "small e", "flaws": []},
+    "flawed":  {"brand": "Levi's", "era": "1980s", "item_type": "jacket", "flaws": ["hole in sleeve", "stain on pocket"]},
+    "flagged": {"brand": "Levi's", "era": "1960s", "item_type": "jacket", "tag_style": "made in china"},
+    "expect_clean_condition": 1.0,
+    "expect_flawed_condition": 0.7,
+    "main_identifier": "brand"
+  },
+  "sports_memorabilia": {
+    "clean":   {"player": "Kobe Bryant", "team": "Lakers", "year": "1996", "item_type": "card", "autograph": "no", "grade": "PSA 8"},
+    "flawed":  {"player": "Kobe Bryant", "year": "1996", "item_type": "card", "flaws": ["soft corners", "crease"]},
+    "flagged": {"player": "Kobe Bryant", "year": "1996", "item_type": "card", "autograph": "signed"},
+    "expect_clean_condition": 0.8,
+    "expect_flawed_condition": 0.7,
+    "main_identifier": "player"
+  },
+  "plush": {
+    "clean":   {"maker": "Ty", "character": "Princess", "year": "1997", "size": "8 inch", "hang_tag": "yes", "tush_tag": "yes", "flaws": []},
+    "flawed":  {"maker": "Ty", "character": "Princess", "hang_tag": "no", "tush_tag": "yes", "flaws": ["matted fur"]},
+    "flagged": {"maker": "Ty", "character": "Princess", "hang_tag": "yes", "tush_tag": "no"},
+    "expect_clean_condition": 1.0,
+    "expect_flawed_condition": 0.65,
+    "main_identifier": "maker"
+  },
+  "imported_collectibles": {
+    "clean":   {"country_of_origin": "Japan", "maker": "Usaburo", "series": "Kokeshi", "packaging_condition": "sealed", "label_language": "Japanese"},
+    "flawed":  {"country_of_origin": "Japan", "series": "Kokeshi", "packaging_condition": "damaged box"},
+    "flagged": {"country_of_origin": "Japan", "series": "Kokeshi", "label_language": "Chinese"},
+    "expect_clean_condition": 1.0,
+    "expect_flawed_condition": 0.4,
+    "main_identifier": "series"
+  }
+}

@@ -66,9 +66,14 @@ def test_run_fills_item_from_llm_json(photo):  # FR-2
     assert state.step_log[-1].agent == "perception"
 
 
-def test_condition_from_ai_until_adapters_exist(photo):  # FR-3 (adapter rules arrive in step 9)
-    _, state = perceive([CASES["with_condition"]], photo)
-    assert state.item.condition_score == 0.6
+def test_condition_comes_from_adapter_rules_not_ai_guess(photo):  # FR-3
+    _, state = perceive([CASES["with_flaws"]], photo)        # AI says 0.95, but lists 2 flaws
+    assert state.item.condition_score == 0.7                  # vintage rule: 1.0 - 2 x 0.15
+
+
+def test_adapter_authenticity_flags_added(photo):  # FR-52
+    _, state = perceive([CASES["tag_mismatch"]], photo)      # 1960s jacket with a "made in china" tag
+    assert any("1990" in f for f in state.item.authenticity_flags)
 
 
 def test_needs_clarification_below_threshold(photo):  # FR-5

@@ -1,9 +1,9 @@
 {
-  "vintage_clothing": "{\"name\": \"Levi's Type III trucker jacket\", \"confidence\": 0.85, \"condition\": 0.9, \"attributes\": {\"brand\": \"Levi's\", \"era\": \"1980s\", \"item_type\": \"jacket\", \"material\": \"denim\"}}",
-  "sports_memorabilia": "{\"name\": \"1996 Kobe Bryant Topps rookie card\", \"confidence\": 0.9, \"condition\": 0.8, \"attributes\": {\"player\": \"Kobe Bryant\", \"team\": \"Lakers\", \"year\": \"1996\", \"item_type\": \"card\"}}",
-  "plush": "{\"name\": \"Ty Beanie Baby Princess bear\", \"confidence\": 0.88, \"condition\": 1.0, \"attributes\": {\"maker\": \"Ty\", \"character\": \"Princess\", \"year\": \"1997\", \"hang_tag\": \"yes\"}}",
+  "vintage_clothing": "{\"name\": \"Levi's Type III trucker jacket\", \"confidence\": 0.85, \"attributes\": {\"brand\": \"Levi's\", \"era\": \"1980s\", \"item_type\": \"jacket\", \"material\": \"denim\", \"tag_style\": \"small e red tab\", \"flaws\": [\"light fading on the collar\"]}}",
+  "sports_memorabilia": "{\"name\": \"1996 Kobe Bryant Topps rookie card, signed\", \"confidence\": 0.9, \"attributes\": {\"player\": \"Kobe Bryant\", \"team\": \"Lakers\", \"year\": \"1996\", \"item_type\": \"card\", \"autograph\": \"signed in blue marker\", \"grade\": \"PSA 8\"}}",
+  "plush": "{\"name\": \"Ty Beanie Baby Princess bear\", \"confidence\": 0.88, \"attributes\": {\"maker\": \"Ty\", \"character\": \"Princess\", \"year\": \"1997\", \"hang_tag\": \"yes\", \"tush_tag\": \"yes\", \"flaws\": []}}",
   "imported_collectibles": [
-    "{\"name\": \"Wooden doll\", \"confidence\": 0.55, \"condition\": 0.85, \"attributes\": {\"country_of_origin\": \"Japan\"}}",
-    "{\"name\": \"Vintage Japanese Kokeshi doll\", \"confidence\": 0.85, \"condition\": 0.85, \"attributes\": {\"country_of_origin\": \"Japan\", \"maker\": \"unknown\", \"series\": \"Kokeshi\"}}"
+    "{\"name\": \"Wooden doll\", \"confidence\": 0.55, \"attributes\": {\"country_of_origin\": \"Japan\"}}",
+    "{\"name\": \"Vintage Japanese Kokeshi doll\", \"confidence\": 0.85, \"attributes\": {\"country_of_origin\": \"Japan\", \"maker\": \"unknown\", \"series\": \"Kokeshi\", \"packaging_condition\": \"good, box has shelf wear\", \"label_language\": \"Japanese\"}}"
   ]
 }
