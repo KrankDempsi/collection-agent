@@ -1,11 +1,13 @@
 """Unit tests: the four agents. All offline with mocks (NFR-5); data from tests/data/ (NFR-17)."""
+import base64
 import os
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 
 from model.agents.decision import DecisionAgent
-from model.agents.llm_client import MockLLMClient
+from model.agents.llm_client import ClaudeClient, LLMError, MockLLMClient
 from model.agents.perception import PerceptionAgent
 from model.agents.portfolio_tracker import PortfolioTrackerAgent
 from model.agents.research import ResearchAgent
@@ -319,9 +321,87 @@ def test_revalue_all_alerts_past_threshold(): ...                 # FR-28
 def test_revalue_failure_marks_stale(): ...                       # FR-30
 
 
-# ---------- Real LLM client retry (step 10) ----------
+# ---------- Real Claude client, tested against a fake API (never the network, NFR-5) ----------
 
-@todo
-def test_claude_client_retries_once(): ...                        # FR-31
-@todo
-def test_claude_client_raises_after_retry(): ...                  # FR-32
+class FakeAnthropic:
+    """Stands in for anthropic.Anthropic(): records each messages.create call, fails a set number
+    of times, then answers with the given content blocks (like the real SDK's message.content)."""
+
+    def __init__(self, reply_text="", fail_times=0, blocks=None):
+        self.calls, self.fail_times = [], fail_times
+        self.blocks = blocks if blocks is not None else [SimpleNamespace(type="text", text=reply_text)]
+        self.messages = SimpleNamespace(create=self._create)
+
+    def _create(self, **kwargs):
+        self.calls.append(kwargs)
+        if self.fail_times > 0:
+            self.fail_times -= 1
+            raise ConnectionError("simulated timeout")
+        return SimpleNamespace(content=self.blocks)
+
+
+def test_claude_client_sends_image_then_prompt(photo):  # FR-2
+    api = FakeAnthropic(REPLIES[0])
+    assert ClaudeClient(api=api).complete("identify this", photo) == REPLIES[0]
+    call = api.calls[0]
+    assert call["model"] == "claude-sonnet-5-5" and call["max_tokens"] > 0
+    image, text = call["messages"][0]["content"]
+    assert image["type"] == "image" and image["source"]["type"] == "base64"
+    assert image["source"]["media_type"] == "image/jpeg"
+    assert base64.b64decode(image["source"]["data"]) == open(photo, "rb").read()
+    assert text == {"type": "text", "text": "identify this"}
+
+
+def test_claude_client_png_and_text_only(tmp_path):
+    png = tmp_path / "card.PNG"
+    png.write_bytes(b"\x89PNG fake")
+    api = FakeAnthropic("ok")
+    ClaudeClient(api=api).complete("look", str(png))
+    assert api.calls[0]["messages"][0]["content"][0]["source"]["media_type"] == "image/png"
+    ClaudeClient(api=api).complete("no picture")
+    assert len(api.calls[1]["messages"][0]["content"]) == 1          # just the text block
+
+
+def test_claude_client_keeps_only_text_blocks():
+    blocks = [SimpleNamespace(type="thinking", thinking="hmm"), SimpleNamespace(type="text", text='{"a": 1}')]
+    assert ClaudeClient(api=FakeAnthropic(blocks=blocks)).complete("x") == '{"a": 1}'
+
+
+def test_claude_client_retries_once(photo):  # FR-31
+    api = FakeAnthropic(REPLIES[0], fail_times=1)
+    assert ClaudeClient(api=api).complete("identify", photo) == REPLIES[0]
+    assert len(api.calls) == 2
+
+
+def test_claude_client_raises_after_retry(photo):  # FR-32
+    api = FakeAnthropic(REPLIES[0], fail_times=5)
+    with pytest.raises(LLMError):
+        ClaudeClient(api=api).complete("identify", photo)
+    assert len(api.calls) == 2                                          # one try + one retry, no more
+
+
+def test_claude_client_empty_answer_is_an_error():
+    with pytest.raises(LLMError):
+        ClaudeClient(api=FakeAnthropic("   ")).complete("identify")
+
+
+def test_claude_client_rejects_other_image_types(tmp_path):
+    gif = tmp_path / "x.gif"
+    gif.write_bytes(b"GIF89a")
+    with pytest.raises(LLMError):
+        ClaudeClient(api=FakeAnthropic("ok")).complete("look", str(gif))
+
+
+def test_real_client_through_the_whole_scan(photo, build_pipeline):  # UC-1 with the real client class
+    orch = build_pipeline(REPLIES[:1])
+    orch.perception.llm = ClaudeClient(api=FakeAnthropic(REPLIES[0]))
+    orch.start_scan(photo, "vintage_clothing", Goal.FLIP, asking_price=40.0)
+    orch.confirm_identification()
+    assert orch.stage.value == "done" and orch.state.item.recommendation == Recommendation.BUY
+
+
+def test_photo_too_big_is_rejected_before_any_ai_call(tmp_path):  # FR-8
+    big = tmp_path / "huge.jpg"
+    with open(big, "wb") as f:
+        f.truncate(PerceptionAgent.MAX_PHOTO_BYTES + 1)
+    assert "too big" in PerceptionAgent.validate_photo(str(big))

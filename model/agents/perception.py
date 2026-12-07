@@ -18,6 +18,7 @@ class PerceptionAgent(Agent):
     CONFIDENCE_THRESHOLD = 0.70   # FR-5
     MAX_CLARIFICATIONS = 2        # FR-7
     ALLOWED_EXTENSIONS = (".jpg", ".jpeg", ".png")  # FR-8
+    MAX_PHOTO_BYTES = 7_000_000   # Claude takes up to 10 MB once base64-encoded (about 7.5 MB raw)
 
     def __init__(self, llm: LLMClient, registry: DomainRegistry):
         self.llm = llm
@@ -30,6 +31,8 @@ class PerceptionAgent(Agent):
             return "That photo couldn't be found. Please pick another file."
         if not photo_path.lower().endswith(PerceptionAgent.ALLOWED_EXTENSIONS):
             return "Please pick a JPG or PNG photo."
+        if os.path.getsize(photo_path) > PerceptionAgent.MAX_PHOTO_BYTES:
+            return "That photo is too big (over 7 MB). Try a smaller one, or a screenshot of it."
         try:
             with open(photo_path, "rb") as f:
                 if not f.read(1):

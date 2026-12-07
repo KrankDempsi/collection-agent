@@ -193,11 +193,23 @@ class Orchestrator:
                 else:
                     return
         except LLMError as e:
-            self._fail("Couldn't reach the AI service. Please try again in a moment.", e)
+            self._fail(self.friendly_ai_error(e), e)
         except ValueError as e:
             self._fail("The AI's answer couldn't be read. Please try the scan again.", e)
         except Exception as e:                               # FR-33: never crash the app
             self._fail("Something went wrong during the scan. Please try again.", e)
+
+    @staticmethod
+    def friendly_ai_error(error: Exception) -> str:
+        """Plain-language message for an AI failure (NFR-12), specific where it helps the user fix it."""
+        text = str(error).lower()
+        if "401" in text or "api-key" in text or "api key" in text or "authentication" in text:
+            return "The AI service rejected the API key. Check ANTHROPIC_API_KEY, or run with --demo."
+        if "credit" in text or "billing" in text:
+            return "The AI account is out of credits. Add credits in the Claude Console, or run with --demo."
+        if "pip install anthropic" in text:
+            return "Live AI needs the anthropic package. Run: pip install anthropic (or start with --demo)."
+        return "Couldn't reach the AI service. Please try again in a moment."
 
     def _fail(self, message: str, cause: Exception) -> None:
         """Record a plain-language error (NFR-12), log the real cause, go to ERROR."""
