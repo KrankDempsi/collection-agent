@@ -1,0 +1,10 @@
+{
+  "_about": "Raw AI errors and the plain-language message the user should see (NFR-12)",
+  "cases": [
+    {"raw": "Claude didn't answer after 2 tries: 401 invalid x-api-key", "expect": "rejected the API key"},
+    {"raw": "Claude didn't answer after 2 tries: authentication_error", "expect": "rejected the API key"},
+    {"raw": "Claude didn't answer after 2 tries: 400 Your credit balance is too low", "expect": "out of credits"},
+    {"raw": "The anthropic package isn't installed. Run: pip install anthropic", "expect": "pip install anthropic"},
+    {"raw": "Claude didn't answer after 2 tries: simulated timeout", "expect": "Couldn't reach the AI service"}
+  ]
+}

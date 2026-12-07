@@ -173,6 +173,13 @@ def test_llm_failure_goes_to_error_nothing_saved(photo, build_pipeline):  # FR-3
     assert "AI service" in orch.state.error and "LLMError" not in orch.state.error   # plain language (NFR-12)
 
 
+@pytest.mark.parametrize("case", load_data("ai_error_messages.json")["cases"], ids=lambda c: c["expect"])
+def test_ai_errors_explain_how_to_fix_them(case):  # NFR-12
+    message = Orchestrator.friendly_ai_error(Exception(case["raw"]))
+    assert case["expect"] in message
+    assert "401" not in message and "x-api-key" not in message          # no raw codes shown
+
+
 def test_unreadable_ai_reply_goes_to_error(photo, build_pipeline):
     orch = build_pipeline(["not json at all"])
     orch.start_scan(photo, "vintage_clothing", Goal.COLLECT)
