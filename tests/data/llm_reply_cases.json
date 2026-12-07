@@ -9,5 +9,6 @@
   ],
   "fenced": "```json\n{\"name\": \"Levi's jacket\", \"confidence\": 0.8, \"attributes\": {\"brand\": \"Levi's\"}}\n```",
   "with_notes": "{\"name\": \"Levi's jacket\", \"confidence\": 0.9, \"attributes\": {\"brand\": \"Levi's\", \"era\": \"1980s\"}, \"authenticity_notes\": [\"tag style looks newer than the 1980s\"]}",
-  "with_condition": "{\"name\": \"Levi's jacket\", \"confidence\": 0.9, \"condition\": 0.6, \"attributes\": {\"brand\": \"Levi's\", \"era\": \"1980s\", \"item_type\": \"jacket\"}}"
+  "with_flaws": "{\"name\": \"Levi's jacket\", \"confidence\": 0.9, \"condition\": 0.95, \"attributes\": {\"brand\": \"Levi's\", \"era\": \"1980s\", \"item_type\": \"jacket\", \"flaws\": [\"hole in sleeve\", \"stain on pocket\"]}}",
+  "tag_mismatch": "{\"name\": \"Levi's jacket\", \"confidence\": 0.9, \"attributes\": {\"brand\": \"Levi's\", \"era\": \"1960s\", \"item_type\": \"jacket\", \"tag_style\": \"made in china\"}}"
 }

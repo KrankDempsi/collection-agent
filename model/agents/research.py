@@ -90,6 +90,6 @@ class ResearchAgent(Agent):
 
     @staticmethod
     def _fallback_query(adapter, item: Item) -> dict:
-        """Search on the domain's attributes until the adapters build their own (step 9)."""
+        """Backup search when the adapter's query comes back empty (e.g. the AI gave no usable details)."""
         query = {k: v for k, v in item.attributes.items() if k in adapter.attribute_keys and v}
         return query or {"name": item.name}

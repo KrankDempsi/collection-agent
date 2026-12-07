@@ -50,7 +50,8 @@ class PerceptionAgent(Agent):
         item.attributes = data["attributes"]
         item.confidence = data["confidence"]
         score = adapter.score_condition(item.attributes)
-        # Adapter rules win; until step 9 fills them in, use the AI's own estimate (or 1.0 = no adjustment).
+        # FR-3: the adapter's rules decide condition. The AI's own estimate is only a backup
+        # for an adapter that can't score (returns None).
         item.condition_score = score if score is not None else data.get("condition", 1.0)
         item.authenticity_flags = (adapter.check_authenticity(item.attributes) or []) + data.get("authenticity_notes", [])
         item.photo_path = state.photo_path
@@ -100,7 +101,7 @@ class PerceptionAgent(Agent):
 
     @staticmethod
     def _fallback_prompt(adapter: DomainAdapter, user_answer: str | None) -> str:
-        """Generic prompt used until the domain adapters write their own (step 9)."""
+        """Backup prompt for an adapter that returns no prompt of its own."""
         prompt = (f"Identify the {adapter.display_name.lower()} item in this photo. Reply with JSON only: "
                   f'{{"name": str, "confidence": 0-1, "attributes": {{{", ".join(adapter.attribute_keys)}}}}}')
         if user_answer:
