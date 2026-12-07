@@ -1,6 +1,22 @@
 """View checks that don't need a screen."""
 from model.item import Item, Recommendation
+import pytest
+
+from tests.unit.conftest import load_data
 from view.confirm_dialog import corrections_from
+from view.no_data_dialog import parse_value
+
+MANUAL = load_data("manual_values.json")
+
+
+@pytest.mark.parametrize("case", MANUAL["valid"], ids=lambda c: c["typed"])
+def test_parse_value_accepts_dollar_amounts(case):  # FR-20
+    assert parse_value(case["typed"]) == case["value"]
+
+
+@pytest.mark.parametrize("typed", MANUAL["invalid"])
+def test_parse_value_rejects_non_positive_or_garbage(typed):
+    assert parse_value(typed) is None
 from view.result_dialog import RECOMMENDATION_STYLE
 
 

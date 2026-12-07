@@ -78,6 +78,15 @@ def test_demo_shows_a_question_for_imported_collectibles(photo, tmp_path):  # so
     assert orch.stage == Stage.CONFIRMING and orch.state.item.name == "Vintage Japanese Kokeshi doll"
 
 
+def test_demo_reaches_no_data_when_brand_is_changed(photo, tmp_path):  # so the demo can show UC-6
+    orch = demo_pipeline(tmp_path)
+    orch.start_scan(photo, "vintage_clothing", Goal.FLIP, asking_price=40.0)
+    orch.confirm_identification({"brand": "Wrangler"})
+    assert orch.stage == Stage.NO_DATA
+    orch.submit_manual_value(150.0)
+    assert orch.stage == Stage.DONE and orch.state.item.estimated_value == 150.0
+
+
 @pytest.mark.parametrize("domain", DOMAINS)
 def test_full_demo_scan_finishes_for_every_hobby(domain, photo, tmp_path):  # UC-1 + UC-5 path
     orch = demo_pipeline(tmp_path)

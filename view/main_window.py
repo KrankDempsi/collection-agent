@@ -12,6 +12,7 @@ from model.settings import Settings
 from view.clarify_dialog import ClarifyDialog
 from view.confirm_dialog import ConfirmDialog
 from view.edit_item_dialog import EditItemDialog
+from view.no_data_dialog import NoDataDialog
 from view.result_dialog import ResultDialog
 from view.scan_dialog import ScanDialog
 
@@ -170,9 +171,7 @@ class MainWindow(tk.Tk):
         elif stage == Stage.CLARIFYING:
             ClarifyDialog(self, self.controller, state.clarification_question, state.item)
         elif stage == Stage.NO_DATA:
-            # Entering a value by hand arrives in step 8.
-            messagebox.showinfo("No price data", state.no_data_reason, parent=self)
-            self.controller.cancel()
+            NoDataDialog(self, self.controller, state.no_data_reason, state.item)
         elif stage == Stage.IDLE:
             self.refresh_inventory()
 
