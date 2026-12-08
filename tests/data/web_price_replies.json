@@ -1,0 +1,8 @@
+{
+  "_about": "What Claude's answer text might look like after a web price search (step 11). Dates are relative to a fixed test day, 2026-12-01.",
+  "good": "I found these recent sales:\n[{\"title\": \"Levi's Type III trucker jacket 1980s\", \"price\": 98.0, \"date\": \"2026-11-20\", \"url\": \"https://www.ebay.com/itm/1\"}, {\"title\": \"80s Levi's denim trucker\", \"price\": 115.5, \"date\": \"2026-11-02\", \"url\": \"https://www.grailed.com/listings/2\"}, {\"title\": \"Levi's trucker jacket vintage\", \"price\": 82.0, \"date\": \"2026-10-28\", \"url\": \"https://www.mercari.com/us/item/3\"}]",
+  "mixed": "[{\"title\": \"Good sale\", \"price\": 90, \"date\": \"2026-11-15\", \"url\": \"https://x\"}, {\"title\": \"Free?\", \"price\": 0, \"date\": \"2026-11-15\"}, {\"title\": \"No date\", \"price\": 50}, {\"title\": \"Old sale\", \"price\": 40, \"date\": \"2025-01-01\"}, \"not an object\", {\"title\": \"Bad date\", \"price\": 70, \"date\": \"last week\"}]",
+  "empty": "I couldn't find any sales of this exact item. []",
+  "no_list": "Sorry, I wasn't able to find prices for that.",
+  "broken_json": "[{\"title\": \"Levi's\", \"price\": 98.0,,]"
+}
