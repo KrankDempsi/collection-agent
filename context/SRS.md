@@ -1,6 +1,6 @@
 # Software Requirements Specification: Collection Agent Framework
 
-Kory Estrada, Jessica Martinez · Updated Dec 2, 2026
+Kory Estrada, Jessica Martinez · Updated Dec 7, 2026
 
 ## 1. Introduction
 
@@ -65,7 +65,7 @@ The system is a standalone desktop application that uses two kinds of external s
 | GUI | Tkinter (bundled with Python) |
 | Operating systems | macOS (demo machine); Windows and Linux supported by design |
 | LLM service | Anthropic Claude API with vision; key in the ANTHROPIC_API_KEY environment variable |
-| Market data | Marketplace source adapters (for example the eBay Browse API); keys in environment variables |
+| Market data | Claude with its web search tool finds recent sales and listings for the item (same ANTHROPIC_API_KEY); more `MarketSource` adapters (e.g. a direct eBay API) can be added later |
 | Comps cache | Local JSON file per domain, updated on every successful lookup |
 | Offline / test | Mock LLM client and mock market source, used automatically when keys are missing |
 | Scheduler | Background revaluation timer that runs while the app is open |
